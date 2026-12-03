@@ -64,11 +64,11 @@ const RELEASE_ASSETS = {
   appIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIosIconPng),
   iosIcon: fromRepoRoot(BRAND_ASSET_PATHS.productionIconComposerProject),
   androidAdaptiveForeground,
-  androidAdaptiveBackgroundColor: "#0F766E",
+  androidAdaptiveBackgroundColor: "#4338CA",
   androidAdaptiveBackgroundImage: "./assets/android-icon-background-prod.png",
   androidMonochromeIcon: "./assets/android-icon-mark.png",
   androidNotificationIcon: "./assets/android-notification-icon.png",
-  androidNotificationColor: "#0F766E",
+  androidNotificationColor: "#7C3AED",
 } as const;
 
 const VARIANT_CONFIG = {
