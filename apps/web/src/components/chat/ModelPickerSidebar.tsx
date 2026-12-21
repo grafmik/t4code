@@ -107,8 +107,8 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         acpRegistryAgentId={props.entry.acpRegistryAgentId}
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
         showBadge={showInstanceBadge}
-        badgeText={props.badgeText}
-        className="size-6 z-30"
+        badgePlacement="stacked"
+        className={showInstanceBadge ? "z-30 w-full px-0.5" : "size-6 z-30"}
         iconClassName="size-5"
         indicatorBackground={
           props.hovered && !isDisabled

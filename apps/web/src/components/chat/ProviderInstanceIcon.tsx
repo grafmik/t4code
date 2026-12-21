@@ -5,7 +5,6 @@ import {
   providerAccentForegroundColor,
   providerInstanceGlyphs,
   providerInstanceInitials,
-  providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
@@ -88,6 +87,24 @@ function resolveProviderInstanceAcpRegistryIconUrl(input: {
   );
 }
 
+/** T4: the account's name, set beside its provider logo wherever the two letters used to be. */
+export function ProviderInstanceNameLabel(props: {
+  displayName: string;
+  className?: string | undefined;
+}) {
+  return (
+    <span
+      className={cn(
+        "pointer-events-none min-w-0 max-w-28 truncate text-xs font-medium leading-none text-foreground/80",
+        props.className,
+      )}
+      aria-hidden
+    >
+      {props.displayName}
+    </span>
+  );
+}
+
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
@@ -101,8 +118,9 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
    * "overlap" sets the tab on the logo's corner and keeps the logo's slot; "corner" hangs it
    * outside, for round avatar slots; "inline" puts it beside the logo and takes its own room.
    * Compact logos default to "inline": a 12px tab on a 14-16px logo would cover most of it.
+   * T4: the tab is now the account's name, beside the logo ("stacked": under it, for narrow rails).
    */
-  badgePlacement?: "overlap" | "corner" | "inline";
+  badgePlacement?: "overlap" | "corner" | "inline" | "stacked";
   size?: "default" | "compact";
   className?: string;
   iconClassName?: string;
@@ -134,51 +152,22 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   });
 
   const compact = props.size === "compact";
-  const tab = providerInstanceTabMetrics(compact ? 14 : 20);
-  const rem = (px: number) => `${px / 16}rem`;
   const placement = props.badgePlacement ?? (compact ? "inline" : "overlap");
-  const corner = placement === "corner";
-  const inline = placement === "inline";
-  const initialsTab =
+  const stacked = placement === "stacked";
+  // T4: the account is named in full beside its logo, not by two letters on a tab.
+  const nameLabel =
     !isCustomEndpoint && props.showBadge && badgeContent === "initials" ? (
-      <span
-        className={cn(
-          "pointer-events-none z-30 flex shrink-0 items-center justify-center font-bold leading-none tracking-wide whitespace-nowrap",
-          inline ? "relative self-end" : "absolute",
-          accentColor
-            ? "bg-(--provider-accent) text-(--provider-accent-foreground)"
-            : "text-foreground",
-        )}
-        style={{
-          height: rem(tab.height),
-          ...(corner
-            ? { width: rem(tab.cornerWidth) }
-            : { padding: `0 ${rem(compact ? 2.5 : tab.paddingHorizontal)}` }),
-          borderRadius: rem(tab.borderRadius),
-          fontSize: rem(tab.fontSize),
-          boxShadow: `0 0 0 ${rem(tab.ring)} ${indicatorBackground}`,
-          ...(accentColor
-            ? {}
-            : {
-                background:
-                  "light-dark(color-mix(in srgb, var(--foreground) 10%, var(--background)), color-mix(in srgb, var(--foreground) 24%, var(--background)))",
-              }),
-          ...(inline
-            ? { marginLeft: rem(-tab.overlap), marginBottom: rem(-tab.drop) }
-            : corner
-              ? { left: `calc(100% - ${rem(tab.overlap)})`, bottom: rem(-tab.drop) }
-              : { right: rem(-2), bottom: rem(-4) }),
-        }}
-        aria-hidden
-      >
-        {props.badgeText ?? providerInstanceInitials(props.displayName)}
-      </span>
+      <ProviderInstanceNameLabel
+        displayName={props.displayName}
+        className={stacked ? "max-w-full text-3xs" : undefined}
+      />
     ) : null;
 
   return (
     <span
       className={cn(
         "relative isolate z-30 inline-flex shrink-0 items-center justify-center overflow-visible",
+        nameLabel !== null && (stacked ? "flex-col gap-0.5" : "gap-1"),
         props.className,
       )}
       style={accentStyle}
@@ -229,7 +218,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {props.badgeText ?? providerInstanceInitials(props.displayName)}
         </span>
       )}
-      {initialsTab}
+      {nameLabel}
       {!isCustomEndpoint && props.showBadge && badgeContent === "none" ? (
         <span
           className={cn(

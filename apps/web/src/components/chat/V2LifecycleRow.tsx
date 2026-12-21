@@ -75,7 +75,11 @@ import {
 } from "../../providerInstances";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { getTriggerDisplayModelName } from "./providerIconUtils";
-import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon";
+import {
+  ProviderInstanceIcon,
+  ProviderInstanceNameLabel,
+  providerTextColor,
+} from "./ProviderInstanceIcon";
 import { cn } from "~/lib/utils";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
@@ -283,7 +287,9 @@ function SubagentAvatar({
   status?: OrchestrationV2TurnItem["status"] | undefined;
   plain?: boolean | undefined;
 }) {
-  return (
+  // T4: a round avatar names its account beside the circle, not inside it.
+  const nameOutside = driver !== undefined && showBadge && !plain;
+  const avatar = (
     <span
       aria-hidden
       className={cn(
@@ -291,8 +297,6 @@ function SubagentAvatar({
         // The inset keeps the logo where a centered 16px icon sits in the 24px timeline column.
         plain && showBadge ? "h-6 min-w-6 pl-1" : "size-6",
         !plain && "rounded-full border border-border/70 bg-muted ring-2 ring-background",
-        // Room for the account tab, so the next stacked avatar does not cover it.
-        driver && showBadge && !plain && "mr-5",
       )}
     >
       {driver ? (
@@ -301,8 +305,8 @@ function SubagentAvatar({
           displayName={displayName ?? driver}
           accentColor={accentColor}
           acpRegistryIconUrl={iconUrl}
-          showBadge={showBadge}
-          badgePlacement={plain ? "inline" : "corner"}
+          showBadge={showBadge && plain === true}
+          badgePlacement="inline"
           size="compact"
           className="z-auto"
           iconClassName={plain ? "size-4" : "size-3.5"}
@@ -320,6 +324,13 @@ function SubagentAvatar({
           )}
         />
       ) : null}
+    </span>
+  );
+  if (!nameOutside) return avatar;
+  return (
+    <span aria-hidden className="inline-flex shrink-0 items-center gap-1">
+      {avatar}
+      <ProviderInstanceNameLabel displayName={displayName ?? driver} />
     </span>
   );
 }
