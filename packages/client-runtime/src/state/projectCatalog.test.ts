@@ -11,12 +11,10 @@ const repository = (name: string) => ({
   visibility: "private" as const,
   description: null,
   pushedAt: null,
-  repositoryKey: `github.com/me/${name}`,
 });
-const folder = (path: string, repositoryKey: string | null = null) => ({
+const folder = (path: string) => ({
   name: path.split("/").at(-1)!,
   path,
-  repositoryKey,
   activeAt: null,
 });
 
@@ -25,16 +23,13 @@ it("offers a repository once, and clones it only where nothing of it is on disk"
     folders: {
       ownRoot: "/home/me/git",
       externalRoot: "/home/me/app",
-      folders: [
-        folder("/home/me/git/open"),
-        folder("/home/me/git/renamed", "github.com/me/original"),
-      ],
+      folders: ["git/open", "git/Local", "app/tool"].map((path) => folder(`/home/me/${path}`)),
     },
-    repositories: ["original", "remote", "gone"].map(repository),
+    repositories: ["open", "local", "remote", "gone"].map(repository),
     projectRoots: ["/home/me/git/open", "/home/me/git/gone"],
   });
 
-  expect(view.folders.map(({ name }) => name)).toEqual(["renamed"]);
+  expect(view.folders.map(({ name }) => name)).toEqual(["Local", "tool"]);
   expect(view.repositories.map(({ clone }) => clone.destinationPath)).toEqual([
     "/home/me/git/remote",
   ]);
@@ -42,15 +37,13 @@ it("offers a repository once, and clones it only where nothing of it is on disk"
   expect(view.restoreOf("/home/me/git/open")).toBeNull();
   expect(view.restoreOf("/elsewhere/gone")).toBeNull();
 
-  expect(view.resolveRepository("me/original")).toMatchObject({
-    kind: "folder",
-    folder: { name: "renamed" },
-  });
+  expect(view.resolveRepository("me/local")).toMatchObject({ folder: { name: "Local" } });
+  expect(view.resolveRepository("someone/tool")).toMatchObject({ folder: { name: "tool" } });
   expect(view.resolveRepository("https://github.com/me/unlisted")).toMatchObject({
     clone: { destinationPath: "/home/me/git/unlisted" },
   });
-  expect(view.resolveRepository("someone/tool")).toMatchObject({
-    clone: { destinationPath: "/home/me/app/tool" },
+  expect(view.resolveRepository("someone/open")).toMatchObject({
+    clone: { destinationPath: "/home/me/app/open" },
   });
   expect(view.resolveRepository("just a name")).toBeNull();
 });

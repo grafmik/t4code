@@ -19,19 +19,6 @@ const EXTERNAL_ROOT = "~/app";
 const FOLDER_CONCURRENCY = 16;
 const GITHUB = sourceControlDefinitions.get("github");
 
-const ORIGIN_URL = /^\s*\[remote "origin"\]\s*$(?:\r?\n(?!\s*\[).*)*?\r?\n\s*url\s*=\s*(.+?)\s*$/mu;
-
-/** The repository a Git config's `origin` names, in the spelling two URLs of it share. */
-function originRepositoryKey(gitConfig: string): string | null {
-  const url = ORIGIN_URL.exec(gitConfig)?.[1];
-  return url === undefined ? null : repositoryKeyOf(url);
-}
-
-const repositoryKeyOf = (remoteUrl: string) =>
-  sourceControlDefinitions.canonicalRepositoryKey(
-    sourceControlDefinitions.repositoryKeyFromRemote(remoteUrl),
-  );
-
 /** What a thread could start on that is not a project yet: folders here, repositories on a host. */
 export class ProjectCatalog extends Context.Service<
   ProjectCatalog,
@@ -65,16 +52,12 @@ const make = Effect.gen(function* () {
     if (isLink) return null;
     const info = yield* fileSystem.stat(folder).pipe(Effect.option);
     if (Option.isNone(info) || info.value.type !== "Directory") return null;
-    const gitConfig = yield* fileSystem
-      .readFileString(path.join(folder, ".git", "config"))
-      .pipe(Effect.orElseSucceed(() => null));
     const activeAt =
       (yield* modifiedAt(path.join(folder, ".git", "logs", "HEAD"))) ??
       Option.getOrNull(info.value.mtime);
     return {
       name,
       path: folder,
-      repositoryKey: gitConfig === null ? null : originRepositoryKey(gitConfig),
       activeAt: activeAt === null ? null : DateTime.formatIso(DateTime.makeUnsafe(activeAt)),
     } satisfies ProjectCatalogFolder;
   });
@@ -111,13 +94,9 @@ const make = Effect.gen(function* () {
   const repositories = Effect.gen(function* () {
     // Building a driver loads its module graph, and only GitHub's lists an account's repositories.
     const list = (yield* drivers.get(GITHUB.kind))?.listOwnRepositories;
-    const listed =
-      list === undefined || GITHUB.publicHost === null ? [] : yield* list(GITHUB.publicHost);
     return {
-      repositories: listed.map((repository) => ({
-        ...repository,
-        repositoryKey: repositoryKeyOf(repository.sshUrl),
-      })),
+      repositories:
+        list === undefined || GITHUB.publicHost === null ? [] : yield* list(GITHUB.publicHost),
     } satisfies ProjectCatalogRepositories;
   }).pipe(
     Effect.mapError(

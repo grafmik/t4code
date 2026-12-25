@@ -1,4 +1,4 @@
-import type { ProjectCatalogFolder, ProjectCatalogFolders, ProjectCatalogRepositories, ProjectCatalogRepository } from "@t3tools/contracts/projectCatalog";
+import type { ProjectCatalogFolder, ProjectCatalogFolders, ProjectCatalogRepositories, SourceControlOwnRepository } from "@t3tools/contracts/projectCatalog";
 import type { ProjectCloneStartInput } from "@t3tools/contracts/projectClone";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
@@ -52,9 +52,9 @@ export type CatalogRepositoryTarget =
 export interface ProjectCatalogView {
   /** Folders that are not one of the given projects. */
   readonly folders: ReadonlyArray<ProjectCatalogFolder>;
-  /** The account's repositories with no clone among the folders and no project waiting for one. */
+  /** The account's repositories whose folder is neither on disk nor one of the given projects. */
   readonly repositories: ReadonlyArray<{
-    readonly repository: ProjectCatalogRepository;
+    readonly repository: SourceControlOwnRepository;
     readonly clone: CatalogClone;
   }>;
   readonly activeAtOf: (workspaceRoot: string) => number | null;
@@ -69,6 +69,9 @@ const repositoryKeyOf = (remoteUrl: string) =>
     sourceControlClients.repositoryKeyFromRemote(remoteUrl),
   );
 
+// A repository's folder has its name, whose case GitHub, macOS and Windows all ignore.
+const pathKey = (path: string) => normalizeProjectPathForComparison(path).toLowerCase();
+
 const ownerOf = (nameWithOwner: string) => nameWithOwner.split("/", 1)[0]!.toLowerCase();
 
 export function buildProjectCatalogView(input: {
@@ -77,15 +80,9 @@ export function buildProjectCatalogView(input: {
   readonly projectRoots: ReadonlyArray<string>;
 }): ProjectCatalogView {
   const { ownRoot, externalRoot, folders } = input.folders;
-  const pathKey = normalizeProjectPathForComparison;
   const projectRoots = new Set(input.projectRoots.map(pathKey));
   const folderByPath = new Map(folders.map((folder) => [pathKey(folder.path), folder]));
-  const folderByRepository = new Map(
-    folders.flatMap((folder) =>
-      folder.repositoryKey === null ? [] : [[folder.repositoryKey, folder] as const],
-    ),
-  );
-  const cloneOf = (repository: ProjectCatalogRepository): CatalogClone => ({
+  const cloneOf = (repository: SourceControlOwnRepository): CatalogClone => ({
     nameWithOwner: repository.nameWithOwner,
     source: { remoteUrl: getDefaultCloneUrl(repository) },
     destinationPath: getCloneDestinationPath(
@@ -94,8 +91,8 @@ export function buildProjectCatalogView(input: {
     ),
   });
   const absent = input.repositories
-    .filter((repository) => !folderByRepository.has(repository.repositoryKey))
-    .map((repository) => ({ repository, clone: cloneOf(repository) }));
+    .map((repository) => ({ repository, clone: cloneOf(repository) }))
+    .filter(({ clone }) => !folderByPath.has(pathKey(clone.destinationPath)));
   const catalogRoots = new Set([ownRoot, externalRoot].map(pathKey));
 
   return {
@@ -108,9 +105,7 @@ export function buildProjectCatalogView(input: {
     restoreOf: (workspaceRoot) => {
       const key = pathKey(workspaceRoot);
       const parent = getBrowseParentPath(workspaceRoot);
-      if (parent === null || !catalogRoots.has(pathKey(parent)) || folderByPath.has(key)) {
-        return null;
-      }
+      if (parent === null || !catalogRoots.has(pathKey(parent))) return null;
       return absent.find(({ clone }) => pathKey(clone.destinationPath) === key)?.clone ?? null;
     },
     resolveRepository: (text) => {
@@ -119,22 +114,20 @@ export function buildProjectCatalogView(input: {
       const name = getCloneDirectoryName(remoteUrl);
       if (/\s/.test(remoteUrl) || provider === null || name.length === 0) return null;
       const key = repositoryKeyOf(remoteUrl);
-      const folder = folderByRepository.get(key);
-      if (folder !== undefined) return { kind: "folder", folder };
-      const own = absent.find(({ repository }) => repository.repositoryKey === key);
-      if (own !== undefined) return { kind: "clone", clone: own.clone };
       const nameWithOwner = key.split("/").slice(1).join("/");
+      const listed = input.repositories.find(({ url }) => repositoryKeyOf(url) === key);
       const isOwn = input.repositories.some(
         (repository) => ownerOf(repository.nameWithOwner) === ownerOf(nameWithOwner),
       );
-      return {
-        kind: "clone",
-        clone: {
-          nameWithOwner,
-          source: { remoteUrl },
-          destinationPath: getCloneDestinationPath(isOwn ? ownRoot : externalRoot, name),
-        },
-      };
+      const clone = listed
+        ? cloneOf(listed)
+        : {
+            nameWithOwner,
+            source: { remoteUrl },
+            destinationPath: getCloneDestinationPath(isOwn ? ownRoot : externalRoot, name),
+          };
+      const folder = folderByPath.get(pathKey(clone.destinationPath));
+      return folder === undefined ? { kind: "clone", clone } : { kind: "folder", folder };
     },
   };
 }

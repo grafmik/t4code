@@ -7,8 +7,6 @@ import { SourceControlRepositoryInfo, SourceControlRepositoryVisibility } from "
 export const ProjectCatalogFolder = Schema.Struct({
   name: TrimmedNonEmptyString,
   path: NonBlankString,
-  /** Compares equal to `ProjectCatalogRepository.repositoryKey` when it is that repository's clone. */
-  repositoryKey: Schema.NullOr(TrimmedNonEmptyString),
   /** Its last commit, checkout or pull; for a folder without Git, its last change. */
   activeAt: Schema.NullOr(IsoDateTime),
 });
@@ -32,14 +30,8 @@ export const SourceControlOwnRepository = Schema.Struct({
 });
 export type SourceControlOwnRepository = typeof SourceControlOwnRepository.Type;
 
-export const ProjectCatalogRepository = Schema.Struct({
-  ...SourceControlOwnRepository.fields,
-  repositoryKey: TrimmedNonEmptyString,
-});
-export type ProjectCatalogRepository = typeof ProjectCatalogRepository.Type;
-
 export const ProjectCatalogRepositories = Schema.Struct({
   /** Last pushed first. */
-  repositories: Schema.Array(ProjectCatalogRepository),
+  repositories: Schema.Array(SourceControlOwnRepository),
 });
 export type ProjectCatalogRepositories = typeof ProjectCatalogRepositories.Type;

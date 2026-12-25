@@ -11,7 +11,7 @@ The app remembers your choices on this device. New environments appear by defaul
 ## Start a thread
 
 - **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
-- **Anything you work on** (web and desktop): The project picker also lists the folders in your [base directory](./source-control.md#start-clone-or-publish-a-project) and in `~/app`, and your own GitHub repositories that are not on this machine. Choose one to start a thread there: a folder becomes a project, and a repository is cloned first. Typing also finds existing threads, offers to create a project with that name, and accepts `owner/repo` or a repository URL.
+- **Anything you work on** (web and desktop): The project picker also lists the folders in your [base directory](./source-control.md#start-clone-or-publish-a-project) and in `~/app`, and your own GitHub repositories that are not on this machine. Choose one to start a thread there: a folder becomes a project, and a repository is cloned first. A repository counts as on this machine when a folder there has its name. Typing also finds existing threads, offers to create a project with that name, and accepts `owner/repo` or a repository URL.
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 

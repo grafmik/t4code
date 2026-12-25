@@ -65,7 +65,7 @@ export function resolveLauncherQuery(
   // A path or half of `owner/name` is not a name.
   if (/[/\\]/.test(text)) return null;
   const folderName = newProjectFolderName(text);
-  // A row's first two terms are its names: title and folder, or folder and repository.
+  // A project's first two terms are its shown name and its title, either of which can be the folder's.
   const isTaken = launchItems.some(({ searchTerms }) =>
     searchTerms.slice(0, 2).some((name) => newProjectFolderName(name) === folderName),
   );

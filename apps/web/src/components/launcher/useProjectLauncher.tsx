@@ -177,27 +177,17 @@ export function useProjectLauncher(input: {
   const folderRows = (catalog?.folders ?? []).map((folder) => {
     const activeAt = folder.activeAt === null ? null : Date.parse(folder.activeAt);
     const timestamp = agoLabel(activeAt);
-    // A clone's folder can have another name than its repository, and is found by either.
-    const repositoryName = folder.repositoryKey?.split(/[/:]/).at(-1) ?? folder.name;
     return {
       activeAt,
       item: {
         kind: "action",
         value: `new-thread-in:folder:${folder.path}`,
-        searchTerms: [folder.name, repositoryName],
+        searchTerms: [folder.name],
         title: folder.name,
-        description:
-          repositoryName === folder.name.toLowerCase()
-            ? folder.path
-            : `${folder.path} · ${repositoryName}`,
+        description: folder.path,
         descriptionBelow: true,
         ...(timestamp === undefined ? {} : { timestamp }),
-        icon:
-          folder.repositoryKey === null ? (
-            <FolderIcon className={ITEM_ICON_CLASS} />
-          ) : (
-            <FolderGit2Icon className={ITEM_ICON_CLASS} />
-          ),
+        icon: <FolderIcon className={ITEM_ICON_CLASS} />,
         run: () => openFolder(folder),
       } satisfies CommandPaletteActionItem,
     };
@@ -211,7 +201,7 @@ export function useProjectLauncher(input: {
       const name = repository.nameWithOwner.split("/").at(-1)!;
       return {
         kind: "action",
-        value: `new-thread-in:repository:${repository.repositoryKey}`,
+        value: `new-thread-in:repository:${repository.nameWithOwner}`,
         searchTerms: [name],
         title: name,
         description: repository.description ?? repository.nameWithOwner,
