@@ -1,5 +1,7 @@
 import type {
   SourceControlAppAccess,
+  SourceControlOwnRepository,
+  SourceControlProviderError,
   SourceControlProviderKind,
   SourceControlSignInError,
   SourceControlSignInPrompt,
@@ -77,6 +79,10 @@ export interface SourceControlDriverInstance {
   readonly isRepositoryStarred?: (host: string, repository: string) => Effect.Effect<boolean>;
   /** Stars `repository` as the server's account on `host`; false when the forge refused. */
   readonly starRepository?: (host: string, repository: string) => Effect.Effect<boolean>;
+  /** The repositories the server's account on `host` owns, last pushed first. */
+  readonly listOwnRepositories?: (
+    host: string,
+  ) => Effect.Effect<ReadonlyArray<SourceControlOwnRepository>, SourceControlProviderError>;
   /**
    * Variables an agent working in the checkout at `cwd` gets, so the host's CLI acts as the
    * account Settings chose for the repository there. Empty when nothing was chosen.

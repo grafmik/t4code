@@ -538,9 +538,14 @@ it.effect("starts a named project as a committed repository, and suffixes a take
 
         const first = yield* folders.createNamedProject({ name: "Pinball Stats" });
         const second = yield* folders.createNamedProject({ name: "pinball stats" });
+        const elsewhere = yield* folders.createNamedProject({
+          name: "Pinball Stats",
+          parentDirectory: path.join(baseDir, "code"),
+        });
 
         assert.equal(first.workspaceRoot, path.join(root, "pinball-stats"));
         assert.equal(second.workspaceRoot, path.join(root, "pinball-stats-2"));
+        assert.equal(elsewhere.workspaceRoot, path.join(baseDir, "code", "pinball-stats"));
         assert.isUndefined(first.commitError);
         const project = Option.getOrThrow(yield* projects.getById(first.projectId));
         assert.equal(project.title, "Pinball Stats");

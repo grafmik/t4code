@@ -698,7 +698,9 @@ export function filterCommandPaletteGroups(
     }
   }
 
-  const messageItems = searchesEverything ? (input.threadMessageItems ?? []) : [];
+  const searchesThreads =
+    searchesEverything || input.activeGroups.some((group) => group.value === "threads-search");
+  const messageItems = searchesThreads ? (input.threadMessageItems ?? []) : [];
   const currentQuery = searchQuery.trim();
   const phraseItems = messageItems.filter(
     (item) =>

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 // T4: the delete shortcut opens the next thread in the sidebar, so it can delete that one in turn.
 type DeleteAndAdvance = (threadRef: ScopedThreadRef) => void;

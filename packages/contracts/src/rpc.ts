@@ -115,6 +115,7 @@ import {
   FilesystemBrowseResult,
   FilesystemBrowseError,
 } from "./filesystem.ts";
+import { ProjectCatalogFolders, ProjectCatalogRepositories } from "./projectCatalog.ts";
 import {
   WorkspaceFoldersError,
   TaskFolder,
@@ -553,6 +554,8 @@ export const WS_METHODS = {
   projectsMutate: "projects.mutate",
   projectsEnsureScratch: "projects.ensureScratch",
   projectsCreateNew: "projects.createNew",
+  projectsCatalogFolders: "projects.catalogFolders",
+  projectsCatalogRepositories: "projects.catalogRepositories",
   projectsCreateFromThread: "projects.createFromThread",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
@@ -1888,6 +1891,18 @@ const WsProjectsEnsureScratchRpc = Rpc.make(WS_METHODS.projectsEnsureScratch, {
   error: Schema.Union([OrchestrationDispatchCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsCatalogFoldersRpc = Rpc.make(WS_METHODS.projectsCatalogFolders, {
+  payload: Schema.Struct({}),
+  success: ProjectCatalogFolders,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsProjectsCatalogRepositoriesRpc = Rpc.make(WS_METHODS.projectsCatalogRepositories, {
+  payload: Schema.Struct({}),
+  success: ProjectCatalogRepositories,
+  error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2980,6 +2995,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsSearchEntriesRpc,
   WsProjectsEnsureScratchRpc,
   WsProjectsCreateNewRpc,
+  WsProjectsCatalogFoldersRpc,
+  WsProjectsCatalogRepositoriesRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

@@ -147,6 +147,8 @@ import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-targ
 import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
+import { arrangeLaunchGroups, LAUNCHER_REPOSITORIES_GROUP } from "./launcher/launcher.logic";
+import { useNewProjectParent, useProjectLauncher } from "./launcher/useProjectLauncher";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
   readEnvironmentProviders,
@@ -317,6 +319,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
 const NEW_THREAD_IN_GROUP = "projects";
+const LAUNCH_GROUPS = new Set([NEW_THREAD_IN_GROUP, LAUNCHER_REPOSITORIES_GROUP]);
 const latestProjectOpen = new Map<DraftId | null, symbol>();
 
 /** The submenu an open intent starts in; its groups resolve while rendering. */
@@ -666,7 +669,9 @@ function OpenCommandPaletteDialog(props: {
     query: deferredQuery,
   });
   const currentView = viewStack.at(-1)?.view ?? null;
-  const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
+  const isLauncherView = currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP;
+  const threadSearchQuery =
+    (currentView === null && !isActionsOnly) || isLauncherView ? deferredQuery : "";
   const [previousThreadSearchQuery, setPreviousThreadSearchQuery] = useState(threadSearchQuery);
   if (previousThreadSearchQuery !== threadSearchQuery) {
     setPreviousThreadSearchQuery(threadSearchQuery);
@@ -1116,6 +1121,18 @@ function OpenCommandPaletteDialog(props: {
     await handleNewThread(scopeProjectRef(project.environmentId, project.id));
   };
 
+  const launcher = useProjectLauncher({
+    environmentId: defaultAddProjectEnvironmentId,
+    openThread: async (projectRef) => {
+      await handleNewThread(projectRef);
+    },
+    startNewProject: (name) => {
+      if (defaultAddProjectEnvironmentId !== null) {
+        startNewProject(defaultAddProjectEnvironmentId, null, name);
+      }
+    },
+  });
+
   // Pinning from a row keeps rows in place while the palette is open.
   const projectSearchItems = useOrderWhileOpen(
     buildProjectSearchItems(
@@ -1149,11 +1166,10 @@ function OpenCommandPaletteDialog(props: {
         locationByEnvironmentId: projectEnvironmentLocationById,
         pin: projectPin,
         runProject: async (project) => {
+          if (await launcher.restoreProject(project)) return;
           await handleNewThread(scopeProjectRef(project.environmentId, project.id));
         },
       });
-      if (scratchTargetEnvironmentId === null) return projectItems;
-
       const noProjectIndex = newThreadNoProjectIndex(
         projectPickerEntries.map(({ group, targetProject, isPreferred }) => ({
           isScratch: isScratchProject(
@@ -1164,22 +1180,33 @@ function OpenCommandPaletteDialog(props: {
           isPreferred,
         })),
       );
+      const noProjectItems: CommandPaletteActionItem[] =
+        scratchTargetEnvironmentId === null
+          ? []
+          : [
+              {
+                kind: "action",
+                value: NEW_THREAD_NO_PROJECT_VALUE,
+                searchTerms: ["no project", "without project", "none"],
+                title: gt`No project`,
+                icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
+                shortcutCommand: "chat.newWithoutProject",
+                run: () => startScratchThread(scratchTargetEnvironmentId),
+              },
+            ];
       return [
         ...projectItems.slice(0, noProjectIndex),
-        {
-          kind: "action" as const,
-          value: NEW_THREAD_NO_PROJECT_VALUE,
-          searchTerms: ["no project", "without project", "none"],
-          title: gt`No project`,
-          icon: <MessageSquareDashedIcon className={ITEM_ICON_CLASS} />,
-          shortcutCommand: "chat.newWithoutProject" as const,
-          run: () => startScratchThread(scratchTargetEnvironmentId),
-        },
-        ...projectItems.slice(noProjectIndex),
+        ...noProjectItems,
+        ...launcher.mergeFolders(
+          projectItems.slice(noProjectIndex),
+          (item) =>
+            projectGroupByTargetKey.get(item.value.slice("new-thread-in:".length))
+              ?.memberProjects ?? [],
+        ),
       ];
     })(),
     rowOrderKey("new-thread-in"),
-    true,
+    launcher.isSettled,
   );
   // Root search suggestions copy these numbers; the picker renumbers its shown rows below.
   const projectJumpItems = new Map(
@@ -1336,15 +1363,17 @@ function OpenCommandPaletteDialog(props: {
   const startNewProject = (
     environmentId: EnvironmentId,
     sourcesEnvironmentId: EnvironmentId | null,
+    name = "",
   ): void => {
     setAddProjectEnvironmentId(environmentId);
     setAddProjectCloneFlow(null);
     setNewProjectFlow({ environmentId, sourcesEnvironmentId });
-    setNewProjectPublishes(false);
+    setNewProjectPublishes(name.length > 0);
     setNewProjectPublishKind(null);
     pushPaletteView({
       addonIcon: <FolderGit2Icon className={ADDON_ICON_CLASS} />,
       groups: [],
+      initialQuery: name,
     });
   };
 
@@ -1653,7 +1682,10 @@ function OpenCommandPaletteDialog(props: {
       title: gt`New thread in...`,
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
-      groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
+      groups: [
+        { value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems },
+        ...launcher.repositoryGroups,
+      ],
     });
   }
 
@@ -2250,7 +2282,7 @@ function OpenCommandPaletteDialog(props: {
         ? addProjectEntryGroups()
         : currentView?.groups[0]?.value === "environments"
           ? addProjectEnvironmentGroups
-          : currentView?.groups[0]?.value === NEW_THREAD_IN_GROUP
+          : isLauncherView
             ? [
                 {
                   value: NEW_THREAD_IN_GROUP,
@@ -2258,6 +2290,10 @@ function OpenCommandPaletteDialog(props: {
                   // Every project archived and no "No project" home leaves only adding one.
                   items: projectThreadItems.length > 0 ? projectThreadItems : [addProjectAction],
                 },
+                ...launcher.repositoryGroups,
+                ...(deferredQuery.trim().length > 0
+                  ? [{ value: "threads-search", label: gt`Threads`, items: allThreadItems }]
+                  : []),
               ]
             : currentView?.groups[0]?.value.startsWith(PORT_FORWARD_GROUP_PREFIX) && portForwardItem
               ? portForwardItem.groups
@@ -2314,8 +2350,15 @@ function OpenCommandPaletteDialog(props: {
     },
     messages,
   );
+  const launchableGroups =
+    isLauncherView || (currentView === null && !isActionsOnly && !isLinkedThreadSearch)
+      ? [
+          ...(isLauncherView ? arrangeLaunchGroups(searchedGroups, LAUNCH_GROUPS) : searchedGroups),
+          ...launcher.queryGroups(deferredQuery, projectThreadItems),
+        ]
+      : searchedGroups;
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
-  const filteredGroups = searchedGroups.map((group) => {
+  const filteredGroups = launchableGroups.map((group) => {
     if (group.value !== NEW_THREAD_IN_GROUP) return group;
     const jumpItems = new Map(
       enumerateCommandPaletteItems(
@@ -2649,6 +2692,7 @@ function OpenCommandPaletteDialog(props: {
     newProjectPublishKind,
   );
   const newProjectName = query.trim();
+  const newProjectParent = useNewProjectParent(newProjectFlow?.environmentId ?? null);
   const canSubmitNewProject =
     newProjectFlow !== null &&
     newProjectName.length > 0 &&
@@ -2669,6 +2713,7 @@ function OpenCommandPaletteDialog(props: {
           environmentId: newProjectFlow.environmentId,
           name: newProjectName,
           publishTo: newProjectPublishes ? newProjectPublishTarget : null,
+          parentDirectory: newProjectParent,
         },
         (projectRef, project) => openSyncedProject(projectRef, project, projectOpen),
       ),
@@ -2976,7 +3021,9 @@ function OpenCommandPaletteDialog(props: {
     group.value === "directories" ? { ...group, label: gt`Select where to clone` } : group,
   );
 
-  const newProjectsRoot = newProjectFlow ? newProjectsRootFor(newProjectFlow.environmentId) : null;
+  const newProjectsRoot = newProjectFlow
+    ? (newProjectParent ?? newProjectsRootFor(newProjectFlow.environmentId))
+    : null;
   const newProjectPathPreview =
     newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, newProjectName);
   const newProjectPublishToggleValue = "new-project:publish";
@@ -3128,8 +3175,10 @@ function OpenCommandPaletteDialog(props: {
       ? gt`Choose a workspace folder`
       : newProjectFlow !== null
         ? gt`Project name`
-        : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
-          getCommandPaletteInputPlaceholder(paletteMode, messages));
+        : isLauncherView && launcher.isAvailable
+          ? gt`Search projects and threads, or name a new project...`
+          : (remoteProjectInputPlaceholder(addProjectCloneFlow, messages) ??
+            getCommandPaletteInputPlaceholder(paletteMode, messages));
   const isSubmenu = paletteMode === "submenu" || paletteMode === "submenu-browse";
   const handleSubmenuEscape = useStableCallback((): boolean => {
     if (!isSubmenu) return false;
