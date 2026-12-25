@@ -138,6 +138,13 @@ import {
   useWorkspaceTabsSelector,
 } from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
+import { LauncherListRow } from "../launcher/LauncherRows";
+import {
+  isLauncherListItem,
+  launcherListItemsAreEqual,
+  type LauncherListItem,
+} from "../launcher/launcherList";
+import { type OpenLauncherProject, useLauncherList } from "../launcher/useLauncherList";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
@@ -202,11 +209,16 @@ interface HomeScreenProps {
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
   readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
+  readonly onOpenLauncherProject: OpenLauncherProject;
 }
 
 const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
 
-type HomeListItem = ThreadListRowItem | ThreadListShelfSpacerItem;
+type HomeListItem =
+  | ThreadListRowItem
+  | ThreadListShelfSpacerItem
+  | LauncherListItem
+  | { readonly type: "list-show-more"; readonly key: string };
 // Rows away from the viewport skip their swipe actions (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
@@ -623,8 +635,24 @@ export function HomeScreen(props: HomeScreenProps) {
     actions: props.bulkActions,
     onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
   });
-  const homeListItems = insertThreadListShelfSpacer(threadListItems);
+  const launcher = useLauncherList({
+    environmentId: props.selectedEnvironmentId,
+    enabled: scopedProjectGroup === null && !selectionMode,
+    searchQuery: props.searchQuery,
+    onOpenProject: props.onOpenLauncherProject,
+  });
+  const showsMoreSettled = settledShelfExpanded && threadListLayout.hiddenSettledCount > 0;
+  const threadItems = insertThreadListShelfSpacer(threadListItems);
+  const homeListItems: ReadonlyArray<HomeListItem> =
+    launcher.items.length === 0 && !showsMoreSettled
+      ? threadItems
+      : [
+          ...threadItems,
+          ...(showsMoreSettled ? [{ type: "list-show-more" as const, key: "list-show-more" }] : []),
+          ...launcher.items,
+        ];
   const hasAnyThreads =
+    launcher.items.length > 0 ||
     props.threads.some((thread) => thread.archivedAt === null) ||
     props.pendingTasks.length > 0 ||
     threadListLayout.settledCount > 0 ||
@@ -640,7 +668,7 @@ export function HomeScreen(props: HomeScreenProps) {
         ? workspace.bottomClearance
         : Math.max(insets.bottom, 16, (fabTop ?? 0) + 12),
   );
-  const listMounted = hasAnyThreads && (Platform.OS !== "android" || threadListItems.length > 0);
+  const listMounted = hasAnyThreads && (Platform.OS !== "android" || homeListItems.length > 0);
   // Android unmounts the list for an empty search. A remount measures rows afresh, so a pixel
   // offset drifts; anchor on the row that was at the top when returning to the unfiltered list.
   const [lastListMounted, setLastListMounted] = useState(listMounted);
@@ -659,7 +687,7 @@ export function HomeScreen(props: HomeScreenProps) {
     estimatedItemSize: ESTIMATED_THREAD_LIST_ROW_HEIGHT,
     nativeTopInset: Platform.OS === "ios" ? contentTopInset : 0,
     paddingBottom: listPaddingBottom,
-    hasShelves: homeListItems !== threadListItems,
+    hasShelves: threadItems !== threadListItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     homeListItems,
@@ -688,6 +716,9 @@ export function HomeScreen(props: HomeScreenProps) {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
     }
+    if (isLauncherListItem(previous) && isLauncherListItem(item)) {
+      return launcherListItemsAreEqual(previous, item);
+    }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
       return threadListRowsAreEqual(previous, item);
     }
@@ -708,6 +739,34 @@ export function HomeScreen(props: HomeScreenProps) {
   const renderRow = (item: HomeListItem) => {
     if (item.type === "list-shelf-spacer") {
       return <ThreadListShelfSpacer store={shelfAnchor.store} />;
+    }
+    const pane = sidebarSurface ? "sidebar" : "screen";
+    if (isLauncherListItem(item)) {
+      return (
+        <LauncherListRow
+          item={item}
+          pane={pane}
+          launcher={launcher}
+          environmentLabelsById={environmentLabelsById}
+          machineByEnvironmentId={machineByEnvironmentId}
+        />
+      );
+    }
+    if (item.type === "list-show-more") {
+      return (
+        <ThreadListShowMoreRow
+          pane={pane}
+          hiddenCount={threadListLayout.hiddenSettledCount}
+          {...(olderSettledShelf.loading
+            ? { state: "loading" as const }
+            : olderSettledFailed
+              ? { state: "failed" as const }
+              : {})}
+          onPress={() =>
+            showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
+          }
+        />
+      );
     }
     if (item.type === "list-pending") {
       const pendingScopeKey = scopedProjectKey(
@@ -944,6 +1003,10 @@ export function HomeScreen(props: HomeScreenProps) {
     threadSearchMatchByKey,
     rowLayout,
     threadSwipes,
+    launcherOpeningKey: launcher.openingKey,
+    hiddenSettledCount: threadListLayout.hiddenSettledCount,
+    olderSettledLoading: olderSettledShelf.loading,
+    olderSettledFailed,
   };
 
   // A hidden list gets no layout, so it never reports its rows as laid out.
@@ -1121,7 +1184,7 @@ export function HomeScreen(props: HomeScreenProps) {
       />
     );
 
-  if (Platform.OS === "android" && threadListItems.length === 0) {
+  if (Platform.OS === "android" && homeListItems.length === 0) {
     return (
       <View className={containerClassName}>
         <ScreenContent surface="screen">
@@ -1177,22 +1240,6 @@ export function HomeScreen(props: HomeScreenProps) {
                 ListHeaderComponent={listHeader}
                 // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
                 ListHeaderComponentStyle={{ zIndex: 1 }}
-                ListFooterComponent={
-                  settledShelfExpanded && threadListLayout.hiddenSettledCount > 0 ? (
-                    <ThreadListShowMoreRow
-                      pane={sidebarSurface ? "sidebar" : "screen"}
-                      hiddenCount={threadListLayout.hiddenSettledCount}
-                      {...(olderSettledShelf.loading
-                        ? { state: "loading" as const }
-                        : olderSettledFailed
-                          ? { state: "failed" as const }
-                          : {})}
-                      onPress={() =>
-                        showMoreOlderSettled(olderSettledShelf, olderSettledFailed, showMoreSettled)
-                      }
-                    />
-                  ) : null
-                }
                 // Rows inset their own content, so the card needs the same inset to clear the edges.
                 ListEmptyComponent={
                   <View className={sidebarSurface ? "px-3" : "px-5"}>{listEmpty}</View>

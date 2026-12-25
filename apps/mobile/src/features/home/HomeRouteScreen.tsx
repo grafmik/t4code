@@ -287,6 +287,17 @@ export function HomeRouteScreen() {
             },
           });
         }}
+        onOpenLauncherProject={({ environmentId, projectId, title, cloning }) => {
+          selectThreadRoute({
+            draft: {
+              requestId: uuidv4(),
+              environmentId: String(environmentId),
+              projectId: String(projectId),
+              title,
+              ...(cloning ? { cloning: "1" } : {}),
+            },
+          });
+        }}
         onSelectionChange={setSelection}
         onHasSelectableThreadsChange={setHasSelectableThreads}
         onStartNewTask={startNewTask}

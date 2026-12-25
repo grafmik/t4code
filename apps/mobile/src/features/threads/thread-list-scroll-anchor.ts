@@ -5,7 +5,10 @@ import type { ThreadListShelfSpacerItem } from "./thread-list-shelf-anchor";
 type ScrollAnchorItem =
   | ThreadListRowItem
   | ThreadListShelfSpacerItem
-  | { readonly type: "list-show-more"; readonly key: string };
+  | {
+      readonly type: "list-show-more" | "launcher-section" | "launcher-notice" | "launcher-row";
+      readonly key: string;
+    };
 
 interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
   readonly items: ReadonlyArray<ItemT>;

@@ -87,6 +87,17 @@ export function WorkspaceThreadSidebar() {
           },
         });
       }}
+      onOpenLauncherProject={({ environmentId, projectId, title, cloning }) =>
+        selectThreadRoute({
+          draft: {
+            requestId: uuidv4(),
+            environmentId: String(environmentId),
+            projectId: String(projectId),
+            title,
+            ...(cloning ? { cloning: "1" } : {}),
+          },
+        })
+      }
       onNewThreadOnBranch={(thread: EnvironmentThreadShell) =>
         selectThreadRoute({
           draft: {

@@ -124,10 +124,18 @@ import { RecentSearchList } from "../home/RecentSearchList";
 import { useRememberThreadSearch } from "../home/useThreadSearchHistory";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useThreadListSelection } from "./ThreadListSelectionBar";
+import { LauncherListRow } from "../launcher/LauncherRows";
+import {
+  isLauncherListItem,
+  launcherListItemsAreEqual,
+  type LauncherListItem,
+} from "../launcher/launcherList";
+import { type OpenLauncherProject, useLauncherList } from "../launcher/useLauncherList";
 
 type SidebarListItem =
   | ThreadListRowItem
   | ThreadListShelfSpacerItem
+  | LauncherListItem
   | {
       readonly type: "list-show-more";
       readonly key: string;
@@ -144,6 +152,7 @@ interface ThreadNavigationSidebarProps {
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
   readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
+  readonly onOpenLauncherProject: OpenLauncherProject;
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
@@ -439,7 +448,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       actions: threadListActions,
       onBeforeEnterSelection: () => openSwipeableRef.current?.close(),
     });
-  const baseListItems: readonly Exclude<SidebarListItem, ThreadListShelfSpacerItem>[] =
+  const baseListItems: readonly Exclude<
+    SidebarListItem,
+    ThreadListShelfSpacerItem | LauncherListItem
+  >[] =
     settledShelfExpanded && threadListLayout.hiddenSettledCount > 0
       ? [
           ...threadListItems,
@@ -455,7 +467,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           },
         ]
       : threadListItems;
-  const listItems: readonly SidebarListItem[] = insertThreadListShelfSpacer(baseListItems);
+  const threadItems: readonly SidebarListItem[] = insertThreadListShelfSpacer(baseListItems);
+  const launcher = useLauncherList({
+    environmentId: options.selectedEnvironmentId,
+    enabled: selectedProjectKey === null && !selectionMode,
+    searchQuery: props.searchQuery,
+    onOpenProject: props.onOpenLauncherProject,
+  });
+  const listItems = launcher.items.length === 0 ? threadItems : [...threadItems, ...launcher.items];
   const iosListPaddingBottom = Math.max(noticeClearance, Math.max(insets.bottom, 16) + 16);
   const androidListPaddingBottom = Math.max(
     // The list ends this inset above the bottom the notice measures from.
@@ -471,7 +490,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     estimatedItemSize: 64,
     nativeTopInset: Platform.OS === "ios" ? barInset : 0,
     paddingBottom: Platform.OS === "ios" ? iosListPaddingBottom : androidListPaddingBottom,
-    hasShelves: listItems !== baseListItems,
+    hasShelves: threadItems !== baseListItems,
   });
   const { bindContainer, maintainVisibleContentPosition } = useThreadListScrollAnchor(
     listItems,
@@ -561,10 +580,14 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     rowLayout,
     threadSwipes,
     listedThreadGroups,
+    launcherOpeningKey: launcher.openingKey,
   };
   const sidebarItemsAreEqual = (previous: SidebarListItem, item: SidebarListItem): boolean => {
     if (previous.type === "list-shelf-spacer" && item.type === "list-shelf-spacer") {
       return true;
+    }
+    if (isLauncherListItem(previous) && isLauncherListItem(item)) {
+      return launcherListItemsAreEqual(previous, item);
     }
     if (isThreadListRowItem(previous) && isThreadListRowItem(item)) {
       return threadListRowsAreEqual(previous, item);
@@ -786,6 +809,18 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             expanded={item.expanded}
             onToggle={toggleSettledShelf}
             pane="sidebar"
+          />
+        );
+      case "launcher-section":
+      case "launcher-notice":
+      case "launcher-row":
+        return (
+          <LauncherListRow
+            item={item}
+            pane="sidebar"
+            launcher={launcher}
+            environmentLabelsById={environmentLabelsById}
+            machineByEnvironmentId={machineByEnvironmentId}
           />
         );
       case "list-show-more":

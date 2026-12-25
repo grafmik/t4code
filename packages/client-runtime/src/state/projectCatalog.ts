@@ -57,6 +57,12 @@ export interface ProjectCatalogView {
     readonly repository: SourceControlOwnRepository;
     readonly clone: CatalogClone;
   }>;
+  /** Every repository of the account, last pushed first, with its folder when it is on disk. */
+  readonly ownRepositories: ReadonlyArray<{
+    readonly repository: SourceControlOwnRepository;
+    readonly clone: CatalogClone;
+    readonly folder: ProjectCatalogFolder | null;
+  }>;
   readonly activeAtOf: (workspaceRoot: string) => number | null;
   /** How to bring back a project whose folder is gone from the catalog's roots, if a repository can. */
   readonly restoreOf: (workspaceRoot: string) => CatalogClone | null;
@@ -90,14 +96,17 @@ export function buildProjectCatalogView(input: {
       getCloneDirectoryName(repository.nameWithOwner),
     ),
   });
-  const absent = input.repositories
-    .map((repository) => ({ repository, clone: cloneOf(repository) }))
-    .filter(({ clone }) => !folderByPath.has(pathKey(clone.destinationPath)));
+  const ownRepositories = input.repositories.map((repository) => {
+    const clone = cloneOf(repository);
+    return { repository, clone, folder: folderByPath.get(pathKey(clone.destinationPath)) ?? null };
+  });
+  const absent = ownRepositories.filter(({ folder }) => folder === null);
   const catalogRoots = new Set([ownRoot, externalRoot].map(pathKey));
 
   return {
     folders: folders.filter((folder) => !projectRoots.has(pathKey(folder.path))),
     repositories: absent.filter(({ clone }) => !projectRoots.has(pathKey(clone.destinationPath))),
+    ownRepositories,
     activeAtOf: (workspaceRoot) => {
       const activeAt = folderByPath.get(pathKey(workspaceRoot))?.activeAt;
       return activeAt == null ? null : Date.parse(activeAt);
