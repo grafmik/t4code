@@ -129,7 +129,7 @@ import {
   isLauncherListItem,
   launcherListItemsAreEqual,
   type LauncherListItem,
-} from "../launcher/launcherList";
+} from "@t3tools/client-runtime/state/launcher-list";
 import { type OpenLauncherProject, useLauncherList } from "../launcher/useLauncherList";
 
 type SidebarListItem =

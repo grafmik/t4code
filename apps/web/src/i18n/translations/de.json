@@ -6932,6 +6932,8 @@
   "c85e0f70481d4971": [["name"], " ist im Papierkorb von ", ["machine"]],
   "a73aeaf577d638bc": "Ein Agent löst die Konflikte",
   "b207f87ff5327c30": "Nichts wurde entfernt. Entferne den Ordner erneut, sobald der Agent gepusht hat.",
+  "255cee0e782b345c": "Neuer Thread in…",
+  "bd88d954fa449822": "Nur auf GitHub",
   "41cf6bc34989dd91": "Ihre GitHub-Repositorys konnten nicht aufgelistet werden",
   "76e5fe1498e1d572": "Auf GitHub, wird beim Öffnen geklont",
   "0a58b686faa39271": ["Neues Projekt „", ["name"], "“..."],

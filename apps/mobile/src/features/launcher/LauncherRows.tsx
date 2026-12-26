@@ -3,6 +3,10 @@ import {
   DELETE_EVERYWHERE_LABEL,
   removeFromMachineLabel,
 } from "@t3tools/client-runtime/state/folder-removal";
+import type {
+  LauncherListItem,
+  LauncherRowItem,
+} from "@t3tools/client-runtime/state/launcher-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
@@ -22,7 +26,6 @@ import {
   THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE,
   THREAD_LIST_SIDEBAR_ROW_STYLE,
 } from "../threads/thread-list-row-appearance";
-import type { LauncherListItem, LauncherRowItem } from "./launcherList";
 
 type Pane = "screen" | "sidebar";
 

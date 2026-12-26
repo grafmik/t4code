@@ -1,5 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { projectWorkMention } from "@t3tools/client-runtime/state/folder-removal";
+import {
+  buildLauncherItems,
+  type LauncherListItem,
+  type LauncherRowItem,
+  pickLauncherEnvironment,
+} from "@t3tools/client-runtime/state/launcher-list";
 import { buildProjectCatalogView } from "@t3tools/client-runtime/state/project-catalog";
 import {
   findProjectByPath,
@@ -31,7 +37,6 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { buildLauncherItems, type LauncherListItem, type LauncherRowItem } from "./launcherList";
 
 const PROJECT_SYNC_TIMEOUT_MS = 15_000;
 const NO_ITEMS: ReadonlyArray<LauncherListItem> = [];
@@ -50,9 +55,7 @@ function useLauncherEnvironmentId(selected: EnvironmentId | null): EnvironmentId
   const readable = useEnvironmentsWithScope(environments, AuthFilesystemReadScope);
   const writable = useEnvironmentsWithScope(environments, AuthSourceControlWriteScope);
   const operable = useEnvironmentsWithScope(environments, AuthOrchestrationOperateScope);
-  const projectCount = (environmentId: EnvironmentId) =>
-    projects.filter((project) => project.environmentId === environmentId).length;
-  const [best] = environments
+  const environmentIds = environments
     .filter(
       ({ environmentId, connection, serverConfig }) =>
         (selected === null || environmentId === selected) &&
@@ -62,8 +65,8 @@ function useLauncherEnvironmentId(selected: EnvironmentId | null): EnvironmentId
         writable.has(environmentId) &&
         operable.has(environmentId),
     )
-    .sort((left, right) => projectCount(right.environmentId) - projectCount(left.environmentId));
-  return best?.environmentId ?? null;
+    .map(({ environmentId }) => environmentId);
+  return pickLauncherEnvironment({ environmentIds, preferred: selected, projects });
 }
 
 /** Repositories and folders a thread can start in, listed after the threads. */

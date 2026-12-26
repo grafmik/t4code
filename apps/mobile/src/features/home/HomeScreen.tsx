@@ -143,7 +143,7 @@ import {
   isLauncherListItem,
   launcherListItemsAreEqual,
   type LauncherListItem,
-} from "../launcher/launcherList";
+} from "@t3tools/client-runtime/state/launcher-list";
 import { type OpenLauncherProject, useLauncherList } from "../launcher/useLauncherList";
 import { deriveHomeEmptyState } from "./home-empty-state";
 import type { OpenThread } from "./HostPressurePill";

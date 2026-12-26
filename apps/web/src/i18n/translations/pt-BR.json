@@ -6700,6 +6700,8 @@
   "c85e0f70481d4971": [["name"], " está na Lixeira de ", ["machine"]],
   "a73aeaf577d638bc": "Um agente está resolvendo os conflitos",
   "b207f87ff5327c30": "Nada foi removido. Quando ele tiver feito o push, remova a pasta de novo.",
+  "255cee0e782b345c": "Nova thread em…",
+  "bd88d954fa449822": "Só no GitHub",
   "41cf6bc34989dd91": "Não foi possível listar seus repositórios do GitHub",
   "76e5fe1498e1d572": "No GitHub, clonados ao abrir",
   "0a58b686faa39271": ["Novo projeto “", ["name"], "”..."],

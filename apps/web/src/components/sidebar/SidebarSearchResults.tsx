@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { useGT } from "gt-react";
 import { ArrowUpLeftIcon } from "lucide-react";
-import type { ComponentProps, RefObject } from "react";
+import type { ComponentProps, ReactNode, RefObject } from "react";
 import { createStore, useStore } from "zustand";
 
 import { cn } from "~/lib/utils";
@@ -121,6 +121,8 @@ export function SidebarThreadSearchResults({
   onSelect: RowProps["onSelect"];
   onContextMenu: RowProps["onContextMenu"];
   onFileDropThreads: RowProps["onFileDropThreads"];
+  /** Results that are not threads, whose keys end `resultKeys`. */
+  children?: ReactNode;
 }) {
   const gt = useGT();
   const highlight = useStore(props.highlight);
@@ -176,6 +178,7 @@ export function SidebarThreadSearchResults({
           />
         );
       })}
+      {props.children}
     </ul>
   );
 }

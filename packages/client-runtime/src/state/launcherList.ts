@@ -1,10 +1,8 @@
-import type {
-  CatalogClone,
-  ProjectCatalogView,
-} from "@t3tools/client-runtime/state/project-catalog";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { foldLatinDiacritics } from "@t3tools/shared/path";
+
+import type { CatalogClone, ProjectCatalogView } from "./projectCatalog.ts";
 
 export type LauncherTarget =
   | { readonly kind: "folder"; readonly path: string }
@@ -43,6 +41,25 @@ export function launcherListItemsAreEqual(left: LauncherListItem, right: Launche
     );
   }
   return left.type !== "launcher-notice" || left.detail === (right as typeof left).detail;
+}
+
+/**
+ * The machine whose folders and repositories are listed: `preferred` when it can list them, else the
+ * one with most projects. A thread starts there, so the caller passes only machines that allow it.
+ */
+export function pickLauncherEnvironment(input: {
+  readonly environmentIds: ReadonlyArray<EnvironmentId>;
+  readonly preferred: EnvironmentId | null;
+  readonly projects: ReadonlyArray<{ readonly environmentId: EnvironmentId }>;
+}): EnvironmentId | null {
+  const { environmentIds, preferred, projects } = input;
+  if (preferred !== null && environmentIds.includes(preferred)) return preferred;
+  const projectCount = (environmentId: EnvironmentId) =>
+    projects.filter((project) => project.environmentId === environmentId).length;
+  const [best] = [...environmentIds].sort(
+    (left, right) => projectCount(right) - projectCount(left),
+  );
+  return best ?? null;
 }
 
 const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();

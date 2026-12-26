@@ -12,13 +12,13 @@ The app remembers your choices on this device. New environments appear by defaul
 
 - **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
 - **Anything you work on** (web and desktop): The project picker also lists the folders in your [base directory](./source-control.md#start-clone-or-publish-a-project) and in `~/app`, and your own GitHub repositories that are not on this machine. Choose one to start a thread there: a folder becomes a project, and a repository is cloned first. A repository counts as on this machine when a folder there has its name. Typing also finds existing threads, offers to create a project with that name, and accepts `owner/repo` or a repository URL.
-- **Your repositories** (mobile): Your GitHub repositories follow the threads in the list, last pushed first. Tap one to start a thread there; a repository that is not on the machine is cloned first. Search finds them by name, along with the other folders of the machine. They come from the environment you filter by, or the one with the most projects, and are hidden while the list is filtered to one project.
+- **Your repositories**: Your GitHub repositories follow the threads in the list, under **New thread in…**, last pushed first. Choose one to start a thread there; a repository that is not on the machine is cloned first. Search finds them by name, along with the other folders of the machine. They come from the environment you filter by, or else the machine you are on (web and desktop) or the one with the most projects, and are hidden while the list is filtered to one project. On web and desktop you can fold the section.
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 
 ### Remove a folder or delete a repository
 
-The new-thread list says when a folder holds work that is not pushed. Right-click a folder or repository there (web and desktop), or touch and hold it (mobile):
+The new-thread list and the sidebar say when a folder holds work that is not pushed. Right-click a folder or repository there (web and desktop), or touch and hold it (mobile):
 
 - **Remove from** the machine moves the folder to that machine's Trash. If it holds commits or files that are not pushed, **Save and remove** first commits them on the current branch, rebases it on the remote, and pushes every branch. If a step fails, the folder stays. On a conflict, an agent resolves it in a new thread and pushes; remove the folder again afterwards.
 - **Delete everywhere** also deletes the repository from GitHub, with its issues, pull requests, and releases. A copy with every branch goes to the Trash first. It is offered only for repositories your own `gh` account owns, and needs its `delete_repo` permission.

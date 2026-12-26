@@ -52,6 +52,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import type { LauncherRowItem } from "@t3tools/client-runtime/state/launcher-list";
 import { activeSortKeys, sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import {
   pinnedThreadsByGroup,
@@ -277,6 +278,12 @@ import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrom
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
+import {
+  SidebarLauncherResults,
+  SidebarLauncherSection,
+  useSidebarLauncherExpanded,
+} from "./launcher/SidebarLauncherRows";
+import { useSidebarLauncher } from "./launcher/useSidebarLauncher";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import {
@@ -1638,6 +1645,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       titleLimit: 50,
     },
   );
+  const [launcherExpanded, setLauncherExpanded] = useSidebarLauncherExpanded();
+  const launcher = useSidebarLauncher({
+    primaryEnvironmentId,
+    excludedEnvironmentIds,
+    enabled: scopedProjectGroups.length === 0 && (launcherExpanded || isSearchingThreads),
+    searchQuery: threadSearchQuery,
+    openThread: async (projectRef) => {
+      if (isMobile) setOpenMobile(false);
+      await handleNewThread(projectRef);
+    },
+  });
   // Only rows listed for their messages show one, and open find on it.
   const threadSearchMatchByKey = new Map(
     threadContentResults.flatMap((thread) => {
@@ -1651,9 +1669,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
   const searchResultKeys = showRecentSearches
     ? recentSearches
-    : threadSearchResults.map((thread) =>
-        scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
-      );
+    : [
+        ...threadSearchResults.map((thread) =>
+          scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)),
+        ),
+        ...(isSearchingThreads ? launcher.rows.map(({ key }) => key) : []),
+      ];
 
   // Reads the highlight without following it, so a move does not render the sidebar.
   const missingSearchHighlightKey = useStore(searchHighlight, ({ key }) =>
@@ -1790,6 +1811,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     navigateToThread(ref);
     if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
   });
+  const selectLauncherResult = useStableCallback((item: LauncherRowItem) => {
+    useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
+    void launcher.open(item);
+  });
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Escape" && !showThreadList) {
@@ -1821,6 +1846,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
       const result = threadSearchResults[activeIndex];
       if (result) selectThreadSearchResult(result);
+      else selectLauncherResult(launcher.rows[activeIndex - threadSearchResults.length]!);
     }
   };
 
@@ -3961,7 +3987,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             </>
           ) : null}
           {isSearchingThreads ? (
-            threadSearchResults.length > 0 ? (
+            searchResultKeys.length > 0 ? (
               <DndContext
                 sensors={dndSensors}
                 autoScroll={false}
@@ -3990,7 +4016,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   onSelect={selectThreadSearchResult}
                   onContextMenu={handleSearchResultContextMenu}
                   onFileDropThreads={handleFileDrop}
-                />
+                >
+                  <SidebarLauncherResults
+                    launcher={launcher}
+                    resultKeys={searchResultKeys}
+                    firstIndex={threadSearchResults.length}
+                    highlight={searchHighlight}
+                    onHighlight={highlightHoveredSearchResult}
+                    onSelect={selectLauncherResult}
+                  />
+                </SidebarThreadSearchResults>
               </DndContext>
             ) : (
               <p
@@ -4553,6 +4588,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 </ul>
               </SidebarSortableContext>
             </DndContext>
+          ) : null}
+          {showThreadList && scopedProjectGroups.length === 0 ? (
+            <SidebarLauncherSection
+              launcher={launcher}
+              expanded={launcherExpanded}
+              onToggle={() => setLauncherExpanded((expanded) => !expanded)}
+            />
           ) : null}
         </SidebarGroup>
       </SidebarContent>

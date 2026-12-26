@@ -1,62 +1,34 @@
 import { useAtomValue } from "@effect/atom-react";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { getNewProjectPathPreview } from "@t3tools/client-runtime/operations/projects";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import {
-  buildProjectCatalogView,
-  type CatalogClone,
-} from "@t3tools/client-runtime/state/project-catalog";
-import {
-  DELETE_EVERYWHERE_LABEL,
-  projectWorkMention,
-  removeFromMachineLabel,
-} from "@t3tools/client-runtime/state/folder-removal";
-import {
-  findProjectByPath,
-  inferProjectTitleFromPath,
-} from "@t3tools/client-runtime/state/projects";
-import {
-  type AtomCommandResult,
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
+import { buildProjectCatalogView } from "@t3tools/client-runtime/state/project-catalog";
+import { projectWorkMention } from "@t3tools/client-runtime/state/folder-removal";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ProjectCatalogFolder } from "@t3tools/contracts/projectCatalog";
-import { useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { FolderGit2Icon, FolderIcon } from "lucide-react";
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useState } from "react";
+import { type ReactNode, useState } from "react";
 
-import { contextMenuSourceOf } from "../../contextMenuSource";
-import { newProjectId } from "../../lib/utils";
-import { readLocalApi } from "../../localApi";
-import { useProjects, waitForProject } from "../../state/entities";
+import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { projectCatalog, projectThreadActivityAtom } from "../../state/projectCatalog";
-import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
-import { sourceControlEnvironment } from "../../state/sourceControl";
-import { useAtomCommand } from "../../state/use-atom-command";
 import {
   type CommandPaletteActionItem,
   type CommandPaletteGroup,
   ITEM_ICON_CLASS,
 } from "../CommandPalette.logic";
 import { sourceControlHostIcon } from "../CommandPaletteAddProject";
-import { stackedThreadToast, toastManager } from "../ui/toast";
-import { openProjectRemoval, type ProjectRemovalRequest } from "./ProjectRemovalDialog";
 import {
   LAUNCHER_QUERY_GROUP,
   LAUNCHER_REPOSITORIES_GROUP,
   resolveLauncherQuery,
   sortByActivity,
 } from "./launcher.logic";
-
-const PROJECT_SYNC_TIMEOUT_MS = 6_000;
+import { useLauncherActions } from "./useLauncherActions";
 
 function useCatalogEnvironmentId(environmentId: EnvironmentId | null): EnvironmentId | null {
   const { environments } = useEnvironments();
@@ -90,20 +62,16 @@ export function useProjectLauncher(input: {
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const router = useRouter();
   const [now] = useState(() => Date.now());
   const environmentId = useCatalogEnvironmentId(input.environmentId);
   const folders = useCatalogFolders(environmentId);
   const repositories = useEnvironmentQuery(
     environmentId === null ? null : projectCatalog.repositories({ environmentId, input: {} }),
   );
-  const { environments } = useEnvironments();
-  const environment = environments.find((candidate) => candidate.environmentId === environmentId);
-  const removalEnvironmentId =
-    environment?.serverConfig?.environment.capabilities.projectRemoval === true
-      ? environmentId
-      : null;
-  const canRemove = useAtomValue(projectCatalog.remove.permissionAtom(removalEnvironmentId));
+  const { openFolder, openClone, openRemovalMenu, removalEnvironmentId } = useLauncherActions({
+    environmentId,
+    openThread: input.openThread,
+  });
   const work = useEnvironmentQuery(
     removalEnvironmentId === null
       ? null
@@ -111,12 +79,6 @@ export function useProjectLauncher(input: {
   );
   const threadActivity = useAtomValue(projectThreadActivityAtom);
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
-  const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
-  const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
-  const startProjectClone = useAtomCommand(sourceControlEnvironment.startProjectClone, {
-    reportFailure: false,
-  });
-
   const catalog =
     environmentId === null || folders.data === null
       ? null
@@ -129,113 +91,8 @@ export function useProjectLauncher(input: {
           work: work.data?.folders,
         });
 
-  const reportFailure = (title: string, result: AtomCommandResult<unknown, unknown>) => {
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-    toastManager.add(
-      stackedThreadToast({
-        type: "error",
-        title,
-        description:
-          thrownErrorMessage(squashAtomCommandFailure(result), messages) ?? gt`An error occurred.`,
-      }),
-    );
-  };
-
-  const openWhenSynced = async (projectRef: ScopedProjectRef, pathname: string) => {
-    // Drafts are keyed by the stored project path, so the project has to arrive first.
-    await waitForProject(projectRef, PROJECT_SYNC_TIMEOUT_MS).catch(() => null);
-    if (router.latestLocation.pathname === pathname) await input.openThread(projectRef);
-  };
-
-  const openFolder = async (folder: ProjectCatalogFolder) => {
-    if (environmentId === null) return;
-    const { pathname } = router.latestLocation;
-    const archived = findProjectByPath(projects, folder.path);
-    if (archived !== undefined) {
-      const result = await updateProject({
-        environmentId,
-        input: { projectId: archived.id, archived: false },
-      });
-      if (result._tag === "Failure") return reportFailure(gt`Failed to unarchive project`, result);
-      return openWhenSynced(scopeProjectRef(environmentId, archived.id), pathname);
-    }
-    const projectId = newProjectId();
-    const result = await createProject({
-      environmentId,
-      input: {
-        projectId,
-        title: inferProjectTitleFromPath(folder.path),
-        workspaceRoot: folder.path,
-        createWorkspaceRootIfMissing: false,
-        defaultModelSelection: null,
-      },
-    });
-    if (result._tag === "Failure") return reportFailure(gt`Failed to add project`, result);
-    await openWhenSynced(scopeProjectRef(environmentId, projectId), pathname);
-  };
-
-  const openClone = async (clone: CatalogClone) => {
-    if (environmentId === null) return;
-    const { pathname } = router.latestLocation;
-    const result = await startProjectClone({
-      environmentId,
-      input: {
-        ...clone.source,
-        projectId: newProjectId(),
-        title: inferProjectTitleFromPath(clone.destinationPath),
-        createdAt: new Date().toISOString(),
-        destinationPath: clone.destinationPath,
-      },
-    });
-    if (result._tag === "Failure") return reportFailure(gt`Clone failed`, result);
-    // A project that already had this folder keeps its own id, so the answer names the one to open.
-    await openWhenSynced(scopeProjectRef(environmentId, result.value.projectId), pathname);
-  };
-
   const agoLabel = (at: number | null) =>
     at === null ? undefined : formatRelativeTimeLabel(new Date(at).toISOString(), messages, now);
-
-  const openRemovalMenu =
-    (
-      request: Omit<ProjectRemovalRequest, "environmentId" | "everywhere">,
-      hasRepository: boolean,
-    ) =>
-    async (event: ReactMouseEvent) => {
-      const api = readLocalApi();
-      if (removalEnvironmentId === null || !canRemove || api === undefined) return;
-      event.preventDefault();
-      const picked = await api.contextMenu.show(
-        [
-          ...("path" in request.target
-            ? [
-                {
-                  id: "remove",
-                  label: messages(removeFromMachineLabel(environment?.label ?? "")),
-                  icon: "trash",
-                },
-              ]
-            : []),
-          ...(hasRepository
-            ? [
-                {
-                  id: "delete",
-                  label: messages(DELETE_EVERYWHERE_LABEL),
-                  icon: "trash",
-                  destructive: true,
-                },
-              ]
-            : []),
-        ],
-        { x: event.clientX, y: event.clientY },
-        contextMenuSourceOf(event),
-      );
-      if (picked === null) return;
-      openProjectRemoval({
-        ...request,
-        environmentId: removalEnvironmentId,
-        everywhere: picked === "delete",
-      });
-    };
 
   /** What a row of a folder on disk says and offers beyond opening it. */
   const folderExtras = (
@@ -276,7 +133,7 @@ export function useProjectLauncher(input: {
         descriptionBelow: true,
         ...(timestamp === undefined ? {} : { timestamp }),
         icon: <FolderIcon className={ITEM_ICON_CLASS} />,
-        run: () => openFolder(folder),
+        run: () => openFolder(folder.path),
         ...folderExtras(folder, folder.path),
       } satisfies CommandPaletteActionItem,
     };
@@ -403,11 +260,7 @@ export function useProjectLauncher(input: {
         title: gt`New thread in ${{ name: folder.name }}`,
         description: folder.path,
         icon: <FolderGit2Icon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          const project = findProjectByPath(projects, folder.path);
-          if (project === undefined || project.archivedAt != null) return openFolder(folder);
-          await input.openThread(scopeProjectRef(project.environmentId, project.id));
-        },
+        run: () => openFolder(folder.path),
       };
     } else {
       const { clone } = result.target;
