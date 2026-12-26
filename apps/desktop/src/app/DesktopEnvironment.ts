@@ -90,6 +90,7 @@ export class DesktopEnvironment extends Context.Service<
 >()("@t3tools/desktop/app/DesktopEnvironment") {}
 
 const APP_BASE_NAME = "T3 Code";
+const T4_DISPLAY_NAME = "T4 (T3 but better)";
 
 function resolveDesktopAppStageLabel(input: {
   readonly isDevelopment: boolean;
@@ -171,11 +172,14 @@ const make = Effect.fn("desktop.environment.make")(function* (
     input.isPackaged && input.platform === "win32"
       ? path.join(input.resourcesPath, "server.asar")
       : appRoot;
-  const branding = resolveDesktopAppBranding({
+  const upstreamBranding = resolveDesktopAppBranding({
     isDevelopment,
     appVersion: input.appVersion,
   });
-  const displayName = branding.displayName;
+  // Only what people read: Electron's own name, from baseName, also keys the macOS keychain entry.
+  const displayName =
+    upstreamBranding.stageLabel === "Beta" ? T4_DISPLAY_NAME : upstreamBranding.displayName;
+  const branding = { ...upstreamBranding, displayName };
   const stateDir = resolveDesktopStateDir({
     baseDir,
     isDevelopment,

@@ -25,6 +25,8 @@ import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 
+const APP_NAME = "T4 (T3 but better)";
+
 export function SettingsAboutRouteScreen() {
   const gt = useGT();
   const insets = useSafeAreaInsets();
@@ -120,9 +122,12 @@ function AppSettingsSection() {
         type="monochrome"
         weight="regular"
       />
-      <Text className="flex-1 text-lg text-foreground">
-        <T>Version</T>
-      </Text>
+      <View className="flex-1">
+        <Text className="text-lg text-foreground">{APP_NAME}</Text>
+        <Text className="text-xs text-foreground-muted/70">
+          <T>Version</T>
+        </Text>
+      </View>
       <View className="items-end">
         <Text className="text-lg text-foreground-muted">{versionLabel}</Text>
         {statusLabel ? (
