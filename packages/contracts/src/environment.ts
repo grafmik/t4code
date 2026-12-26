@@ -112,6 +112,8 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   issues: Schema.optionalKey(Schema.Boolean),
   /** Lists folders and repositories that are not projects yet, and takes `parentDirectory`. */
   projectCatalog: Schema.optionalKey(Schema.Boolean),
+  /** Reports work a catalog folder has not pushed, and removes the folder or its repository. */
+  projectRemoval: Schema.optionalKey(Schema.Boolean),
   /** Side chats: hidden `lineage.sideChat` forks. Older servers ignore the fork flag. */
   sideChats: Schema.optionalKey(Schema.Boolean),
   vcsBranchStatus: Schema.optionalKey(Schema.Boolean),

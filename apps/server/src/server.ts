@@ -106,7 +106,10 @@ import * as ThreadCommandExecutor from "./orchestration-v2/ThreadCommandExecutor
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
+import * as FolderAgents from "./project/FolderAgents.ts";
 import * as ProjectCatalog from "./project/ProjectCatalog.ts";
+import * as ProjectRemoval from "./project/ProjectRemoval.ts";
+import * as Trash from "./project/Trash.ts";
 import { sourceControlDefinitions } from "./sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
@@ -869,6 +872,9 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   layerProviderInstallationRefresh,
   ProviderInstallation.layer,
   ReplayMarkers.layer,
+  ProjectRemoval.layer.pipe(
+    Layer.provide([FolderAgents.layer, Trash.layer.pipe(Layer.provide(ProcessRunner.layer))]),
+  ),
   Layer.effectDiscard(ProjectSettingsOverrideSweep.sweep),
   Layer.effectDiscard(
     Effect.gen(function* () {

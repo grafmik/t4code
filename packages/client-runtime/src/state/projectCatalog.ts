@@ -1,8 +1,15 @@
-import type { ProjectCatalogFolder, ProjectCatalogFolders, ProjectCatalogRepositories, SourceControlOwnRepository } from "@t3tools/contracts/projectCatalog";
+import type {
+  ProjectCatalogFolder,
+  ProjectCatalogFolders,
+  ProjectCatalogRepositories,
+  ProjectCatalogWork,
+  ProjectFolderWork,
+  SourceControlOwnRepository,
+} from "@t3tools/contracts/projectCatalog";
 import type { ProjectCloneStartInput } from "@t3tools/contracts/projectClone";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
-import type { Atom } from "effect/reactivity";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import {
@@ -13,10 +20,12 @@ import {
 } from "../operations/projects.ts";
 import { sourceControlClients } from "../sourceControlClients.ts";
 import { getBrowseParentPath } from "./projects.ts";
-import { createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 const FOLDERS_STALE_TIME_MS = 10_000;
 const REPOSITORIES_STALE_TIME_MS = 60_000;
+// Reading it runs Git in every folder.
+const WORK_STALE_TIME_MS = 30_000;
 // Outlives the picker, so it opens on the last list and refreshes behind it.
 const IDLE_TTL_MS = 12 * 60 * 60_000;
 
@@ -35,6 +44,23 @@ export function createProjectCatalogAtoms<R, ER>(
       tag: WS_METHODS.projectsCatalogRepositories,
       staleTimeMs: REPOSITORIES_STALE_TIME_MS,
       idleTtlMs: IDLE_TTL_MS,
+    }),
+    work: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:catalog-work",
+      tag: WS_METHODS.projectsCatalogWork,
+      staleTimeMs: WORK_STALE_TIME_MS,
+      idleTtlMs: IDLE_TTL_MS,
+    }),
+    // A confirmation must not open on what the folder held earlier.
+    removalPlan: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:projects:removal-plan",
+      tag: WS_METHODS.projectsRemovalPlan,
+      staleTimeMs: 0,
+      idleTtlMs: 0,
+    }),
+    remove: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:projects:remove-copy",
+      tag: WS_METHODS.projectsRemoveCopy,
     }),
   };
 }
@@ -63,7 +89,10 @@ export interface ProjectCatalogView {
     readonly clone: CatalogClone;
     readonly folder: ProjectCatalogFolder | null;
   }>;
+  readonly folderAt: (workspaceRoot: string) => ProjectCatalogFolder | null;
   readonly activeAtOf: (workspaceRoot: string) => number | null;
+  /** What a folder holds that no remote does; null when nothing, or when that is not known. */
+  readonly workOf: (workspaceRoot: string) => ProjectFolderWork | null;
   /** How to bring back a project whose folder is gone from the catalog's roots, if a repository can. */
   readonly restoreOf: (workspaceRoot: string) => CatalogClone | null;
   /** What `owner/name` or a repository URL names; null for any other text. */
@@ -84,10 +113,12 @@ export function buildProjectCatalogView(input: {
   readonly folders: ProjectCatalogFolders;
   readonly repositories: ProjectCatalogRepositories["repositories"];
   readonly projectRoots: ReadonlyArray<string>;
+  readonly work?: ProjectCatalogWork["folders"] | undefined;
 }): ProjectCatalogView {
   const { ownRoot, externalRoot, folders } = input.folders;
   const projectRoots = new Set(input.projectRoots.map(pathKey));
   const folderByPath = new Map(folders.map((folder) => [pathKey(folder.path), folder]));
+  const workByPath = new Map((input.work ?? []).map((work) => [pathKey(work.path), work]));
   const cloneOf = (repository: SourceControlOwnRepository): CatalogClone => ({
     nameWithOwner: repository.nameWithOwner,
     source: { remoteUrl: getDefaultCloneUrl(repository) },
@@ -107,10 +138,12 @@ export function buildProjectCatalogView(input: {
     folders: folders.filter((folder) => !projectRoots.has(pathKey(folder.path))),
     repositories: absent.filter(({ clone }) => !projectRoots.has(pathKey(clone.destinationPath))),
     ownRepositories,
+    folderAt: (workspaceRoot) => folderByPath.get(pathKey(workspaceRoot)) ?? null,
     activeAtOf: (workspaceRoot) => {
       const activeAt = folderByPath.get(pathKey(workspaceRoot))?.activeAt;
       return activeAt == null ? null : Date.parse(activeAt);
     },
+    workOf: (workspaceRoot) => workByPath.get(pathKey(workspaceRoot)) ?? null,
     restoreOf: (workspaceRoot) => {
       const key = pathKey(workspaceRoot);
       const parent = getBrowseParentPath(workspaceRoot);

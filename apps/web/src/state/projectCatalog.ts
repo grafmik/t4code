@@ -1,7 +1,7 @@
 import { createProjectCatalogAtoms } from "@t3tools/client-runtime/state/project-catalog";
 import { getThreadSortTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import * as Equal from "effect/Equal";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { environmentThreadShells } from "./threads";

@@ -16,6 +16,17 @@ The app remembers your choices on this device. New environments appear by defaul
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
 - **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
 
+### Remove a folder or delete a repository
+
+The new-thread list says when a folder holds work that is not pushed. Right-click a folder or repository there (web and desktop), or touch and hold it (mobile):
+
+- **Remove from** the machine moves the folder to that machine's Trash. If it holds commits or files that are not pushed, **Save and remove** first commits them on the current branch, rebases it on the remote, and pushes every branch. If a step fails, the folder stays. On a conflict, an agent resolves it in a new thread and pushes; remove the folder again afterwards.
+- **Delete everywhere** also deletes the repository from GitHub, with its issues, pull requests, and releases. A copy with every branch goes to the Trash first. It is offered only for repositories your own `gh` account owns, and needs its `delete_repo` permission.
+
+Files that look like secrets, such as `.env`, and stashes are never pushed. Only the Trash keeps them, until you empty it. A project whose folder is removed is archived, and its threads stay readable.
+
+Folders are removed on macOS and Linux environments. Copies on your other machines are not checked.
+
 ### Start without a project
 
 Threads don't require a project. Pick **No project** (or press `mod+alt+n` on web/desktop) to start a scratch thread in `~/.t3/scratch/<date>-<slug>-<id>`.

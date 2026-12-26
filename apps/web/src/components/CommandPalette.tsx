@@ -1135,15 +1135,19 @@ function OpenCommandPaletteDialog(props: {
 
   // Pinning from a row keeps rows in place while the palette is open.
   const projectSearchItems = useOrderWhileOpen(
-    buildProjectSearchItems(
-      {
-        projects: pickerProjects,
-        projectGroupByTargetKey,
-        locationByEnvironmentId: projectEnvironmentLocationById,
-        runProject: openProjectFromSearch,
-        pin: projectPin,
-      },
-      messages,
+    launcher.describeProjects(
+      buildProjectSearchItems(
+        {
+          projects: pickerProjects,
+          projectGroupByTargetKey,
+          locationByEnvironmentId: projectEnvironmentLocationById,
+          runProject: openProjectFromSearch,
+          pin: projectPin,
+        },
+        messages,
+      ),
+      (item) =>
+        projectGroupByTargetKey.get(item.value.slice("project:".length))?.memberProjects ?? [],
     ),
     rowOrderKey("project"),
     true,

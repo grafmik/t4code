@@ -370,6 +370,7 @@ const CommandPaletteResultRow = memo(function CommandPaletteResultRow(props: {
       onClick={() => {
         props.onExecuteItem(props.item);
       }}
+      onContextMenu={props.item.kind === "action" ? props.item.openContextMenu : undefined}
     >
       <CommandPaletteResultContent item={props.item} />
       {props.item.titleTrailingContent}

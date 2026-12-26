@@ -52,9 +52,8 @@ function describeBusyCheckout(titles: ReadonlyArray<string>): string {
 const realPathPermits = Semaphore.makeUnsafe(2);
 const PROJECT_PROBE_CONCURRENCY = 4;
 
-/** Switching a shared checkout's ref moves every thread working in it, mid-turn included. */
-export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutIdle")(function* (
-  operation: string,
+/** The threads whose agent is working in the checkout at `cwd`, each once. */
+export const busyThreadsAt = Effect.fn("sharedCheckoutGuard.busyThreadsAt")(function* (
   cwd: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -69,7 +68,7 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
   const activeThreads = [...activeSnapshot.threads, ...activeSnapshot.archivedThreads].filter(
     (thread) => (thread.activityRunStatus ?? null) !== null,
   );
-  if (activeThreads.length === 0) return;
+  if (activeThreads.length === 0) return [];
   // Touching a network path from Windows signs in to its host, so those stay as written.
   const realPath = (target: string) =>
     isNetworkPath(target)
@@ -180,7 +179,15 @@ export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutI
     projectIds: new Set(matchedProjectIds.flat()),
     threads: activeThreads,
   });
-  const titles = [...new Map(busy.map((thread) => [thread.id, thread.title])).values()];
+  return [...new Map(busy.map((thread) => [thread.id, thread])).values()];
+});
+
+/** Switching a shared checkout's ref moves every thread working in it, mid-turn included. */
+export const assertCheckoutIdle = Effect.fn("sharedCheckoutGuard.assertCheckoutIdle")(function* (
+  operation: string,
+  cwd: string,
+) {
+  const titles = (yield* busyThreadsAt(cwd)).map((thread) => thread.title);
   if (titles.length === 0) return;
   return yield* new GitCommandError({
     operation,

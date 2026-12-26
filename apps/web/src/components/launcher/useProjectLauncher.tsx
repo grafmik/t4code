@@ -2,11 +2,17 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { getNewProjectPathPreview } from "@t3tools/client-runtime/operations/projects";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   buildProjectCatalogView,
   type CatalogClone,
 } from "@t3tools/client-runtime/state/project-catalog";
+import {
+  DELETE_EVERYWHERE_LABEL,
+  projectWorkMention,
+  removeFromMachineLabel,
+} from "@t3tools/client-runtime/state/folder-removal";
 import {
   findProjectByPath,
   inferProjectTitleFromPath,
@@ -23,9 +29,11 @@ import type { ProjectCatalogFolder } from "@t3tools/contracts/projectCatalog";
 import { useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { FolderGit2Icon, FolderIcon } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useState } from "react";
 
+import { contextMenuSourceOf } from "../../contextMenuSource";
 import { newProjectId } from "../../lib/utils";
+import { readLocalApi } from "../../localApi";
 import { useProjects, waitForProject } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { projectCatalog, projectThreadActivityAtom } from "../../state/projectCatalog";
@@ -33,7 +41,6 @@ import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
 import {
   type CommandPaletteActionItem,
   type CommandPaletteGroup,
@@ -41,6 +48,7 @@ import {
 } from "../CommandPalette.logic";
 import { sourceControlHostIcon } from "../CommandPaletteAddProject";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import { openProjectRemoval, type ProjectRemovalRequest } from "./ProjectRemovalDialog";
 import {
   LAUNCHER_QUERY_GROUP,
   LAUNCHER_REPOSITORIES_GROUP,
@@ -89,6 +97,18 @@ export function useProjectLauncher(input: {
   const repositories = useEnvironmentQuery(
     environmentId === null ? null : projectCatalog.repositories({ environmentId, input: {} }),
   );
+  const { environments } = useEnvironments();
+  const environment = environments.find((candidate) => candidate.environmentId === environmentId);
+  const removalEnvironmentId =
+    environment?.serverConfig?.environment.capabilities.projectRemoval === true
+      ? environmentId
+      : null;
+  const canRemove = useAtomValue(projectCatalog.remove.permissionAtom(removalEnvironmentId));
+  const work = useEnvironmentQuery(
+    removalEnvironmentId === null
+      ? null
+      : projectCatalog.work({ environmentId: removalEnvironmentId, input: {} }),
+  );
   const threadActivity = useAtomValue(projectThreadActivityAtom);
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
@@ -106,6 +126,7 @@ export function useProjectLauncher(input: {
           projectRoots: projects
             .filter((project) => project.archivedAt == null)
             .map((project) => project.workspaceRoot),
+          work: work.data?.folders,
         });
 
   const reportFailure = (title: string, result: AtomCommandResult<unknown, unknown>) => {
@@ -172,7 +193,74 @@ export function useProjectLauncher(input: {
   };
 
   const agoLabel = (at: number | null) =>
-    at === null ? undefined : formatRelativeTimeLabel(new Date(at).toISOString(), now, messages);
+    at === null ? undefined : formatRelativeTimeLabel(new Date(at).toISOString(), messages, now);
+
+  const openRemovalMenu =
+    (
+      request: Omit<ProjectRemovalRequest, "environmentId" | "everywhere">,
+      hasRepository: boolean,
+    ) =>
+    async (event: ReactMouseEvent) => {
+      const api = readLocalApi();
+      if (removalEnvironmentId === null || !canRemove || api === undefined) return;
+      event.preventDefault();
+      const picked = await api.contextMenu.show(
+        [
+          ...("path" in request.target
+            ? [
+                {
+                  id: "remove",
+                  label: messages(removeFromMachineLabel(environment?.label ?? "")),
+                  icon: "trash",
+                },
+              ]
+            : []),
+          ...(hasRepository
+            ? [
+                {
+                  id: "delete",
+                  label: messages(DELETE_EVERYWHERE_LABEL),
+                  icon: "trash",
+                  destructive: true,
+                },
+              ]
+            : []),
+        ],
+        { x: event.clientX, y: event.clientY },
+        contextMenuSourceOf(event),
+      );
+      if (picked === null) return;
+      openProjectRemoval({
+        ...request,
+        environmentId: removalEnvironmentId,
+        everywhere: picked === "delete",
+      });
+    };
+
+  /** What a row of a folder on disk says and offers beyond opening it. */
+  const folderExtras = (
+    folder: ProjectCatalogFolder | null,
+    description: ReactNode,
+  ): Partial<CommandPaletteActionItem> => {
+    if (catalog === null || folder === null) return {};
+    const mention = projectWorkMention(catalog.workOf(folder.path), messages);
+    return {
+      ...(mention === null
+        ? {}
+        : {
+            description: (
+              <>
+                <span className="text-warning-foreground">{mention}</span>
+                {description ? <> · {description}</> : null}
+              </>
+            ),
+          }),
+      openContextMenu: openRemovalMenu(
+        { name: folder.name, target: { path: folder.path } },
+        catalog.ownRepositories.some((own) => own.folder?.path === folder.path),
+      ),
+    };
+  };
 
   const folderRows = (catalog?.folders ?? []).map((folder) => {
     const activeAt = folder.activeAt === null ? null : Date.parse(folder.activeAt);
@@ -189,6 +277,7 @@ export function useProjectLauncher(input: {
         ...(timestamp === undefined ? {} : { timestamp }),
         icon: <FolderIcon className={ITEM_ICON_CLASS} />,
         run: () => openFolder(folder),
+        ...folderExtras(folder, folder.path),
       } satisfies CommandPaletteActionItem,
     };
   });
@@ -209,6 +298,10 @@ export function useProjectLauncher(input: {
         ...(timestamp === undefined ? {} : { timestamp }),
         icon: sourceControlHostIcon(sourceControlClients.get(repository.provider), ITEM_ICON_CLASS),
         run: () => openClone(clone),
+        openContextMenu: openRemovalMenu(
+          { name, target: { nameWithOwner: repository.nameWithOwner } },
+          true,
+        ),
       };
     },
   );
@@ -239,13 +332,24 @@ export function useProjectLauncher(input: {
           },
         ];
 
+  /** Tells what the folder of each project still has to push, and offers to remove it. */
+  const describeProjects = (
+    items: ReadonlyArray<CommandPaletteActionItem>,
+    projectsOf: (item: CommandPaletteActionItem) => ReadonlyArray<EnvironmentProject>,
+  ): CommandPaletteActionItem[] =>
+    items.map((item) => {
+      const local = projectsOf(item).find((project) => project.environmentId === environmentId);
+      const folder = local && catalog ? catalog.folderAt(local.workspaceRoot) : null;
+      return { ...item, ...folderExtras(folder, item.description) };
+    });
+
   /** Puts the folders among `items`, latest used first, and dates every row. */
   const mergeFolders = (
     items: ReadonlyArray<CommandPaletteActionItem>,
     projectsOf: (item: CommandPaletteActionItem) => ReadonlyArray<EnvironmentProject>,
   ): CommandPaletteActionItem[] => {
     if (catalog === null) return [...items];
-    const projectRows = items.map((item) => {
+    const projectRows = describeProjects(items, projectsOf).map((item) => {
       const times = projectsOf(item).flatMap((project) => [
         threadActivity.get(`${project.environmentId}:${project.id}`) ?? Number.NEGATIVE_INFINITY,
         (project.environmentId === environmentId
@@ -255,7 +359,7 @@ export function useProjectLauncher(input: {
       const latest = Math.max(Number.NEGATIVE_INFINITY, ...times);
       const activeAt = Number.isFinite(latest) ? latest : null;
       const timestamp = agoLabel(activeAt);
-      return { activeAt, item: timestamp === undefined ? item : { ...item, timestamp } };
+      return { activeAt, item: { ...item, ...(timestamp === undefined ? {} : { timestamp }) } };
     });
     return sortByActivity([...projectRows, ...folderRows]).map(({ item }) => item);
   };
@@ -323,6 +427,7 @@ export function useProjectLauncher(input: {
     /** False while the first folder list is on its way, so rows are not pinned in place without it. */
     isSettled: environmentId === null || catalog !== null || folders.error !== null,
     isAvailable: catalog !== null,
+    describeProjects,
     mergeFolders,
     repositoryGroups,
     restoreProject,

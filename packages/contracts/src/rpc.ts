@@ -115,7 +115,16 @@ import {
   FilesystemBrowseResult,
   FilesystemBrowseError,
 } from "./filesystem.ts";
-import { ProjectCatalogFolders, ProjectCatalogRepositories } from "./projectCatalog.ts";
+import {
+  ProjectCatalogFolders,
+  ProjectCatalogRepositories,
+  ProjectCatalogWork,
+  ProjectRemovalError,
+  ProjectRemovalInput,
+  ProjectRemovalPlan,
+  ProjectRemovalResult,
+  ProjectRemovalTarget,
+} from "./projectCatalog.ts";
 import {
   WorkspaceFoldersError,
   TaskFolder,
@@ -556,6 +565,9 @@ export const WS_METHODS = {
   projectsCreateNew: "projects.createNew",
   projectsCatalogFolders: "projects.catalogFolders",
   projectsCatalogRepositories: "projects.catalogRepositories",
+  projectsCatalogWork: "projects.catalogWork",
+  projectsRemovalPlan: "projects.removalPlan",
+  projectsRemoveCopy: "projects.removeCopy",
   projectsCreateFromThread: "projects.createFromThread",
   threadsMoveWorkspace: "threads.moveWorkspace",
 
@@ -1903,6 +1915,24 @@ const WsProjectsCatalogRepositoriesRpc = Rpc.make(WS_METHODS.projectsCatalogRepo
   error: Schema.Union([SourceControlRepositoryError, EnvironmentAuthorizationError]),
 });
 
+const WsProjectsCatalogWorkRpc = Rpc.make(WS_METHODS.projectsCatalogWork, {
+  payload: Schema.Struct({}),
+  success: ProjectCatalogWork,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsProjectsRemovalPlanRpc = Rpc.make(WS_METHODS.projectsRemovalPlan, {
+  payload: ProjectRemovalTarget,
+  success: ProjectRemovalPlan,
+  error: Schema.Union([ProjectRemovalError, EnvironmentAuthorizationError]),
+});
+
+const WsProjectsRemoveCopyRpc = Rpc.make(WS_METHODS.projectsRemoveCopy, {
+  payload: ProjectRemovalInput,
+  success: ProjectRemovalResult,
+  error: Schema.Union([ProjectRemovalError, EnvironmentAuthorizationError]),
+});
+
 const WsProjectsCreateNewRpc = Rpc.make(WS_METHODS.projectsCreateNew, {
   payload: ProjectCreateNewInput,
   success: ProjectCreateNewResult,
@@ -2997,6 +3027,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProjectsCreateNewRpc,
   WsProjectsCatalogFoldersRpc,
   WsProjectsCatalogRepositoriesRpc,
+  WsProjectsCatalogWorkRpc,
+  WsProjectsRemovalPlanRpc,
+  WsProjectsRemoveCopyRpc,
   WsProjectsCreateFromThreadRpc,
   WsThreadsMoveWorkspaceRpc,
   WsProjectsWriteFileRpc,

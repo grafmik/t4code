@@ -1,3 +1,5 @@
+import { useAtomValue } from "@effect/atom-react";
+import { projectWorkMention } from "@t3tools/client-runtime/state/folder-removal";
 import { buildProjectCatalogView } from "@t3tools/client-runtime/state/project-catalog";
 import {
   findProjectByPath,
@@ -8,11 +10,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthFilesystemReadScope, AuthOrchestrationOperateScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import {
+  AuthFilesystemReadScope,
+  AuthOrchestrationOperateScope,
+  AuthSourceControlWriteScope,
+} from "@t3tools/contracts/auth";
 import { type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useNavigation } from "@react-navigation/native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
+import { Keyboard } from "react-native";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { uuidv4 } from "../../lib/uuid";
@@ -67,7 +74,9 @@ export function useLauncherList(input: {
   readonly onOpenProject: OpenLauncherProject;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const navigation = useNavigation();
+  const { environments } = useEnvironments();
   const launcherEnvironmentId = useLauncherEnvironmentId(input.environmentId);
   const environmentId = input.enabled ? launcherEnvironmentId : null;
   const folders = useEnvironmentQuery(
@@ -76,6 +85,16 @@ export function useLauncherList(input: {
   const repositories = useEnvironmentQuery(
     environmentId === null ? null : projectCatalog.repositories({ environmentId, input: {} }),
   );
+  const canReportWork =
+    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
+      ?.environment.capabilities.projectRemoval === true;
+  const removalEnvironmentId = canReportWork ? environmentId : null;
+  const work = useEnvironmentQuery(
+    removalEnvironmentId === null
+      ? null
+      : projectCatalog.work({ environmentId: removalEnvironmentId, input: {} }),
+  );
+  const canRemove = useAtomValue(projectCatalog.remove.permissionAtom(removalEnvironmentId));
   const projects = useProjects();
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
@@ -85,16 +104,22 @@ export function useLauncherList(input: {
   const [openingKey, setOpeningKey] = useState<string | null>(null);
   const openingRef = useRef(false);
 
+  const catalog =
+    folders.data === null
+      ? null
+      : buildProjectCatalogView({
+          folders: folders.data,
+          repositories: repositories.data?.repositories ?? [],
+          projectRoots: [],
+          work: work.data?.folders,
+        });
   const items =
-    environmentId === null || folders.data === null
+    environmentId === null || folders.data === null || catalog === null
       ? NO_ITEMS
       : buildLauncherItems({
           environmentId,
-          catalog: buildProjectCatalogView({
-            folders: folders.data,
-            repositories: repositories.data?.repositories ?? [],
-            projectRoots: [],
-          }),
+          catalog,
+          mentionOf: (path) => projectWorkMention(catalog.workOf(path), messages),
           folders: folders.data.folders,
           repositoriesError: repositories.error,
           searchQuery: input.searchQuery,
@@ -183,5 +208,18 @@ export function useLauncherList(input: {
     });
   };
 
-  return { items, open, openingKey };
+  const remove = (item: LauncherRowItem, everywhere: boolean) => {
+    // A search field left focused would bring the keyboard back over the sheet.
+    Keyboard.dismiss();
+    navigation.navigate("ProjectRemoval", {
+      environmentId: item.environmentId,
+      name: item.title,
+      everywhere,
+      ...(item.target.kind === "folder"
+        ? { path: item.target.path }
+        : { nameWithOwner: item.target.clone.nameWithOwner }),
+    });
+  };
+
+  return { items, open, openingKey, remove: canRemove ? remove : null };
 }

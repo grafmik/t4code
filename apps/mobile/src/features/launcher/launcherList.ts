@@ -16,6 +16,8 @@ export interface LauncherRowItem {
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly detail: string | null;
+  /** Work of the folder that no remote has; null when there is none. */
+  readonly mention: string | null;
   /** The host whose mark the row shows; null for a folder that is no repository of the account. */
   readonly provider: SourceControlProviderKind | null;
   readonly target: LauncherTarget;
@@ -36,6 +38,7 @@ export function launcherListItemsAreEqual(left: LauncherListItem, right: Launche
     return (
       left.title === right.title &&
       left.detail === right.detail &&
+      left.mention === right.mention &&
       left.target.kind === right.target.kind
     );
   }
@@ -49,6 +52,7 @@ export function buildLauncherItems(input: {
   readonly environmentId: EnvironmentId;
   readonly catalog: Pick<ProjectCatalogView, "ownRepositories">;
   readonly folders: ReadonlyArray<{ readonly name: string; readonly path: string }>;
+  readonly mentionOf: (folderPath: string) => string | null;
   readonly repositoriesError: string | null;
   readonly searchQuery: string;
 }): ReadonlyArray<LauncherListItem> {
@@ -61,6 +65,7 @@ export function buildLauncherItems(input: {
       environmentId,
       title: repository.nameWithOwner.split("/").at(-1)!,
       detail: repository.description?.trim() || null,
+      mention: folder === null ? null : input.mentionOf(folder.path),
       provider: repository.provider,
       target: folder === null ? { kind: "clone", clone } : { kind: "folder", path: folder.path },
     }),
@@ -78,6 +83,7 @@ export function buildLauncherItems(input: {
             key: `launcher-row:${environmentId}:${path}`,
             environmentId,
             title: name,
+            mention: input.mentionOf(path),
             detail: path.replace(/^\/(?:Users|home)\/[^/]+/, "~"),
             provider: null,
             target: { kind: "folder", path },

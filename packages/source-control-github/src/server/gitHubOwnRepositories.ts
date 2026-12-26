@@ -65,3 +65,44 @@ export const makeListOwnRepositories = Effect.gen(function* () {
     ),
   );
 });
+
+export const makeDeleteOwnRepository = Effect.gen(function* () {
+  const api = yield* GitHubRest.GitHubRest;
+  const failure = (detail: string) => (cause: unknown) =>
+    new SourceControlProviderError({
+      provider: definition.kind,
+      operation: "deleteOwnRepository",
+      cwd: "",
+      detail,
+      cause,
+    });
+  return {
+    isPermitted: Effect.fn("GitHubDriver.deleteOwnRepository.isPermitted")(
+      function* (host: string) {
+        const { headers } = yield* api.rest({
+          host,
+          operation: "deleteOwnRepository.scopes",
+          path: "user",
+          allowReserve: true,
+        });
+        // Only classic tokens, as `gh` holds, list their scopes.
+        const scopes = headers["x-oauth-scopes"];
+        return !scopes || scopes.split(",").some((scope) => scope.trim() === "delete_repo");
+      },
+      Effect.mapError(failure("GitHub did not say whether this sign-in may delete repositories.")),
+    ),
+    run: Effect.fn("GitHubDriver.deleteOwnRepository.run")(
+      function* (host: string, nameWithOwner: string) {
+        const segments = nameWithOwner.split("/");
+        yield* api.rest({
+          host,
+          operation: "deleteOwnRepository",
+          method: "DELETE",
+          path: `repos/${segments.map(encodeURIComponent).join("/")}`,
+          allowReserve: true,
+        });
+      },
+      Effect.mapError(failure("GitHub did not delete the repository.")),
+    ),
+  };
+});

@@ -215,6 +215,9 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.projectsCatalogFolders]: AuthFilesystemReadScope,
   // Names the account's private repositories, so only those who may clone them see the list.
   [WS_METHODS.projectsCatalogRepositories]: AuthSourceControlWriteScope,
+  [WS_METHODS.projectsCatalogWork]: AuthFilesystemReadScope,
+  [WS_METHODS.projectsRemovalPlan]: AuthSourceControlWriteScope,
+  [WS_METHODS.projectsRemoveCopy]: AuthSourceControlWriteScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.filesystemBrowse]: AuthFilesystemReadScope,
   [WS_METHODS.workspaceListFolders]: AuthFilesystemReadScope,

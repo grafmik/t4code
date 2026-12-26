@@ -1,4 +1,8 @@
-import type { ProjectCatalogFolder, ProjectCatalogFolders, ProjectCatalogRepositories } from "@t3tools/contracts/projectCatalog";
+import type {
+  ProjectCatalogFolder,
+  ProjectCatalogFolders,
+  ProjectCatalogRepositories,
+} from "@t3tools/contracts/projectCatalog";
 import { SourceControlRepositoryError } from "@t3tools/contracts/sourceControl";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";

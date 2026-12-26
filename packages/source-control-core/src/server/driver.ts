@@ -1,6 +1,6 @@
+import type { SourceControlOwnRepository } from "@t3tools/contracts/projectCatalog";
 import type {
   SourceControlAppAccess,
-  SourceControlOwnRepository,
   SourceControlProviderError,
   SourceControlProviderKind,
   SourceControlSignInError,
@@ -83,6 +83,15 @@ export interface SourceControlDriverInstance {
   readonly listOwnRepositories?: (
     host: string,
   ) => Effect.Effect<ReadonlyArray<SourceControlOwnRepository>, SourceControlProviderError>;
+  /** Deletes a repository of the server's account on `host`, for good. */
+  readonly deleteOwnRepository?: {
+    /** Whether the sign-in has the right to; true when the forge does not say. */
+    readonly isPermitted: (host: string) => Effect.Effect<boolean, SourceControlProviderError>;
+    readonly run: (
+      host: string,
+      nameWithOwner: string,
+    ) => Effect.Effect<void, SourceControlProviderError>;
+  };
   /**
    * Variables an agent working in the checkout at `cwd` gets, so the host's CLI acts as the
    * account Settings chose for the repository there. Empty when nothing was chosen.

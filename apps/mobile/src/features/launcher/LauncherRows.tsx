@@ -1,13 +1,18 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  DELETE_EVERYWHERE_LABEL,
+  removeFromMachineLabel,
+} from "@t3tools/client-runtime/state/folder-removal";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
+import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
 import { SourceControlIcon } from "../projects/SourceControlIcon";
@@ -46,18 +51,23 @@ function LauncherRow(props: {
   readonly item: LauncherRowItem;
   readonly pane: Pane;
   readonly environmentLabel: string | null;
+  readonly machineName: string;
   readonly environmentMachine: EnvironmentMachineKind | undefined;
   readonly opening: boolean;
   readonly disabled: boolean;
   readonly onPress: (item: LauncherRowItem) => void;
+  readonly onRemove: ((item: LauncherRowItem, everywhere: boolean) => void) | null;
 }) {
   const { item } = props;
   const gt = useGT();
+  const messages = useMessages();
   const metrics = useThreadRowMetrics();
   const sidebarPane = props.pane === "sidebar";
   const mutedIcon = sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted";
   const detailTone = sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary";
   const titleTone = sidebarPane ? "text-drawer-foreground" : "text-foreground";
+  const isRemoteOnly = item.target.kind === "clone";
+  const mention = isRemoteOnly ? gt`On GitHub only` : item.mention;
   const detail = [props.environmentLabel, item.detail].filter(Boolean).join(" · ");
   const icon =
     item.provider === null ? null : (sourceControlClients.get(item.provider).icon ?? null);
@@ -90,7 +100,7 @@ function LauncherRow(props: {
         >
           {item.title}
         </Text>
-        {detail === "" ? null : (
+        {detail === "" && mention === null ? null : (
           <View className="mt-1 flex-row items-center gap-1">
             {props.environmentLabel !== null && props.environmentMachine ? (
               <EnvironmentMachineSymbol
@@ -99,7 +109,23 @@ function LauncherRow(props: {
                 tintColorClassName={mutedIcon}
               />
             ) : null}
+            {isRemoteOnly ? (
+              <SymbolView
+                name="cloud"
+                size={metrics.machineIconSize}
+                tintColorClassName={mutedIcon}
+                type="monochrome"
+              />
+            ) : null}
             <Text className={cn("min-w-0 flex-1 text-xs", detailTone)} numberOfLines={1}>
+              {mention === null ? null : (
+                <Text
+                  className={cn("text-xs", isRemoteOnly ? detailTone : "text-warning-foreground")}
+                >
+                  {isRemoteOnly ? mention : `● ${mention}`}
+                </Text>
+              )}
+              {mention !== null && detail !== "" ? " · " : null}
               {detail}
             </Text>
           </View>
@@ -119,23 +145,59 @@ function LauncherRow(props: {
       </View>
     </View>
   );
+  const row = (
+    <RowPressable
+      accessibilityLabel={gt`New thread in ${{ name: item.title }}`}
+      accessibilityRole="button"
+      accessibilityState={{ busy: props.opening, disabled: props.disabled }}
+      disabled={props.disabled}
+      interactionClassName={sidebarPane ? "bg-thread-hover" : "bg-row-hover"}
+      onPress={() => props.onPress(item)}
+      style={sidebarPane ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
+    >
+      {sidebarPane ? (
+        content
+      ) : (
+        <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
+      )}
+    </RowPressable>
+  );
+  const { onRemove } = props;
+  const actions = [
+    ...(isRemoteOnly
+      ? []
+      : [
+          {
+            id: "remove",
+            title: messages(removeFromMachineLabel(props.machineName)),
+            image: "trash",
+          },
+        ]),
+    ...(item.provider === null
+      ? []
+      : [
+          {
+            id: "delete",
+            title: messages(DELETE_EVERYWHERE_LABEL),
+            image: "trash",
+            attributes: { destructive: true },
+          },
+        ]),
+  ];
   return (
     <View style={THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE}>
-      <RowPressable
-        accessibilityLabel={gt`New thread in ${{ name: item.title }}`}
-        accessibilityRole="button"
-        accessibilityState={{ busy: props.opening, disabled: props.disabled }}
-        disabled={props.disabled}
-        interactionClassName={sidebarPane ? "bg-thread-hover" : "bg-row-hover"}
-        onPress={() => props.onPress(item)}
-        style={sidebarPane ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
-      >
-        {sidebarPane ? (
-          content
-        ) : (
-          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
-        )}
-      </RowPressable>
+      {onRemove === null ? (
+        row
+      ) : (
+        <Menu
+          accessibilityLabel={item.title}
+          actions={actions}
+          onPressAction={({ nativeEvent }) => onRemove(item, nativeEvent.event === "delete")}
+          shouldOpenOnLongPress
+        >
+          {row}
+        </Menu>
+      )}
     </View>
   );
 }
@@ -147,6 +209,7 @@ export function LauncherListRow(props: {
   readonly launcher: {
     readonly open: (item: LauncherRowItem) => void;
     readonly openingKey: string | null;
+    readonly remove: ((item: LauncherRowItem, everywhere: boolean) => void) | null;
   };
   readonly environmentLabelsById: ReadonlyMap<EnvironmentId, string>;
   readonly machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind | undefined>;
@@ -171,6 +234,8 @@ export function LauncherListRow(props: {
           opening={launcher.openingKey === item.key}
           disabled={launcher.openingKey !== null}
           onPress={launcher.open}
+          onRemove={launcher.remove}
+          machineName={props.environmentLabelsById.get(item.environmentId) ?? ""}
         />
       );
   }
