@@ -1,6 +1,7 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { useGT } from "gt-react";
 import { ArrowUpLeftIcon } from "lucide-react";
 import type { ComponentProps, ReactNode, RefObject } from "react";
@@ -106,7 +107,12 @@ export function SidebarThreadSearchResults({
   highlight: SearchHighlight;
   /** A highlight that left the results, which scrolls into view if it comes back. */
   lostHighlightKey: string | null;
+  /** The open thread's row, which stands in for an open subagent, and the open thread itself. */
+  routeRowThreadKey: string | null;
   routeThreadKey: string | null;
+  layout: RowProps["layout"];
+  timestampFormat: RowProps["timestampFormat"];
+  now: string;
   settledThreadKeys: ReadonlySet<string>;
   projectByKey: ReadonlyMap<string, NonNullable<RowProps["project"]>>;
   projectIconFallbacksByKey: ReadonlyMap<string, NonNullable<RowProps["projectIconFallbacks"]>>;
@@ -119,6 +125,8 @@ export function SidebarThreadSearchResults({
   searchMatchQuery: string;
   onHighlight: RowProps["onHighlight"];
   onSelect: RowProps["onSelect"];
+  onThreadActivate: RowProps["onThreadActivate"];
+  readOpensPullRequestsInRightPanel: RowProps["readOpensPullRequestsInRightPanel"];
   onContextMenu: RowProps["onContextMenu"];
   onFileDropThreads: RowProps["onFileDropThreads"];
   /** Results that are not threads, whose keys end `resultKeys`. */
@@ -153,6 +161,9 @@ export function SidebarThreadSearchResults({
             key={threadKey}
             isSettled={props.settledThreadKeys.has(threadKey)}
             thread={thread}
+            layout={props.layout}
+            timestampFormat={props.timestampFormat}
+            wokeAt={threadWokeAt(thread, { now: props.now })}
             project={props.projectByKey.get(projectKey) ?? null}
             projectIconFallbacks={props.projectIconFallbacksByKey.get(projectKey)}
             projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
@@ -164,7 +175,8 @@ export function SidebarThreadSearchResults({
             isHighlighted={isHighlighted}
             isKeyboardHighlighted={isHighlighted && highlight.isKeyboard}
             scrollIntoView={isHighlighted && scrollIntoView}
-            isRouteActive={props.routeThreadKey === threadKey}
+            isActive={props.routeRowThreadKey === threadKey}
+            isRouteThread={props.routeThreadKey === threadKey}
             resultId={searchResultElementId(index)}
             resultIndex={index}
             searchMatch={searchMatch}
@@ -173,6 +185,8 @@ export function SidebarThreadSearchResults({
             searchMatchQuery={searchMatch ? props.searchMatchQuery : ""}
             onHighlight={props.onHighlight}
             onSelect={props.onSelect}
+            onThreadActivate={props.onThreadActivate}
+            readOpensPullRequestsInRightPanel={props.readOpensPullRequestsInRightPanel}
             onContextMenu={props.onContextMenu}
             onFileDropThreads={props.onFileDropThreads}
           />

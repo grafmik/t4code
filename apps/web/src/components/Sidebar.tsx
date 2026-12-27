@@ -4001,7 +4001,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   resultKeys={searchResultKeys}
                   highlight={searchHighlight}
                   lostHighlightKey={lostSearchHighlightKey}
-                  routeThreadKey={routeRowThreadKey}
+                  routeRowThreadKey={routeRowThreadKey}
+                  routeThreadKey={routeThreadKey}
+                  layout={rowLayout}
+                  timestampFormat={timestampFormat}
+                  now={snoozeNow}
                   settledThreadKeys={settledThreadKeys}
                   projectByKey={projectByKey}
                   projectIconFallbacksByKey={projectIconFallbacksByKey}
@@ -4014,6 +4018,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   searchMatchQuery={threadSearch.query}
                   onHighlight={highlightHoveredSearchResult}
                   onSelect={selectThreadSearchResult}
+                  onThreadActivate={navigateToThread}
+                  readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
                   onContextMenu={handleSearchResultContextMenu}
                   onFileDropThreads={handleFileDrop}
                 >

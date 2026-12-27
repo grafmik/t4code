@@ -1550,6 +1550,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly onSwipeableWillOpen: (methods: SwipeableMethods) => void;
   readonly onSwipeableClose: (methods: SwipeableMethods) => void;
   readonly activationKey?: string;
+  /** The row is a search result, which names its project whatever the row layout hides. */
+  readonly searching?: boolean;
   readonly searchMatch?: EnvironmentThreadSearchMatch;
   readonly searchQuery?: string;
   readonly simultaneousSwipeGesture?: ComponentProps<typeof ThreadSwipeable>["simultaneousWith"];
@@ -2495,12 +2497,39 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </View>
   ) : null;
 
+  const cardLayout = props.outline
+    ? threadGroupRowLayout(props.outline.differences, rowLayout)
+    : rowLayout;
+  const rowNamesProject =
+    inFolder ||
+    ((variant === "card" || props.outline !== undefined) &&
+      VISIBLE_ROW_LINES.some((line) =>
+        cardLayout[line].some((token) => token.id === "projectName"),
+      ));
+  const searchProjectName = props.searching && !rowNamesProject ? props.projectDisplayName : null;
+  const searchDetails =
+    searchProjectName || props.searchMatch ? (
+      <>
+        {searchProjectName ? (
+          <Text className={cn("text-xs", rowItemContent.tone.text)} numberOfLines={1}>
+            {searchProjectName}
+          </Text>
+        ) : null}
+        {props.searchMatch ? (
+          <ThreadSearchMatchExcerpt
+            sidebar={sidebarPane}
+            match={props.searchMatch}
+            query={props.searchQuery ?? ""}
+            selected={selected}
+          />
+        ) : null}
+      </>
+    ) : null;
+
   const cardContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={
-        props.outline ? threadGroupRowLayout(props.outline.differences, rowLayout) : rowLayout
-      }
+      layout={cardLayout}
       projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
@@ -2542,16 +2571,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         ) : undefined
       }
       status={statusNode}
-      belowTitle={
-        props.searchMatch ? (
-          <ThreadSearchMatchExcerpt
-            sidebar={sidebarPane}
-            match={props.searchMatch}
-            query={props.searchQuery ?? ""}
-            selected={selected}
-          />
-        ) : null
-      }
+      belowTitle={searchDetails}
     />
   );
 
@@ -2778,14 +2798,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                 {providerNameLabel}
               </Text>
             ) : null}
-            {props.searchMatch ? (
-              <ThreadSearchMatchExcerpt
-                sidebar={sidebarPane}
-                match={props.searchMatch}
-                query={props.searchQuery ?? ""}
-                selected={selected}
-              />
-            ) : null}
+            {searchDetails}
           </View>
           {pinnedRow ? (
             <SymbolView

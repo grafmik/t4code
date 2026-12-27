@@ -113,6 +113,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-status";
 import {
   animateSidebarLayoutChanges,
+  isSidebarNestedLinkClick,
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   type SidebarSection,
@@ -133,6 +134,7 @@ import {
   terminalStatusFromRunningIds,
   type TerminalStatusIndicator,
   useLinkedThreadPullRequestWithSupport,
+  searchNamesThreadPullRequest,
   ThreadSearchPullRequestNumber,
 } from "../ThreadStatusIndicators";
 import {
@@ -949,6 +951,21 @@ type SidebarThreadRowProps = {
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
+  /** Set on a card that is a search result: an option, highlighted from the search field. */
+  searchResult?:
+    | {
+        id: string;
+        isHighlighted: boolean;
+        isKeyboardHighlighted: boolean;
+        scrollIntoView: boolean;
+        match: EnvironmentThreadSearchMatch | null;
+        query: string;
+        matchQuery: string;
+        dragListeners: ReturnType<typeof useDraggable>["listeners"];
+        dragRef: (row: HTMLElement | null) => void;
+        onHighlight: () => void;
+      }
+    | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
   preview?: boolean | undefined;
 };
@@ -1017,6 +1034,10 @@ const NO_INTENT_PREFETCH = {
   onPointerDown: undefined,
 } as const;
 
+const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
+  node?.scrollIntoView({ block: "nearest" });
+};
+
 export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThreadRowProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -1039,6 +1060,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onAcknowledgeWoke,
     readOpensPullRequestsInRightPanel,
     renamingTitle,
+    searchResult,
     thread,
     variant,
     variantAction,
@@ -1061,6 +1083,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const leaseLiveStatus = leased && !props.preview;
   const { revealRef } = props;
   const rowRef = (row: HTMLElement | null) => {
+    searchResult?.dragRef(row);
     const stopReveal = row === null ? undefined : revealRef?.(row, threadKey);
     const releaseLease = leaseRowRef(row);
     if (!stopReveal) return releaseLease;
@@ -1072,7 +1095,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
-  const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
+  const isSelected = useThreadSelectionStore(
+    (state) => searchResult === undefined && state.selectedThreadKeys.has(threadKey),
+  );
   const openPrLink = useOpenPrLink();
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
@@ -1309,8 +1334,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
+      !searchResult?.isHighlighted &&
       "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
-    props.isActive
+    props.isActive || searchResult?.isHighlighted
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
       : isSelected || props.sweepAction !== null
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
@@ -1329,6 +1355,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
+    searchResult?.isKeyboardHighlighted &&
+      "ring-2 ring-inset ring-ring light:ring-2 light:ring-ring",
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -1449,8 +1477,21 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     useRightPanelStore.getState().open(threadRef, "pull-requests");
     if (!props.isRouteThread) onThreadActivate(threadRef);
   };
+  const searchedPullRequestId =
+    searchResult && searchNamesThreadPullRequest(thread, searchResult.query)
+      ? `${searchResult.id}-pr`
+      : undefined;
   const prBadge =
-    prBadgeShape?.kind === "stack" || pr || currentLinkedPr ? (
+    searchResult && searchedPullRequestId ? (
+      <span id={searchedPullRequestId} className="contents">
+        <ThreadSearchPullRequestNumber
+          thread={thread}
+          query={searchResult.query}
+          enabled={leaseLiveStatus}
+          settled={variantAction === "unsettle"}
+        />
+      </span>
+    ) : prBadgeShape?.kind === "stack" || pr || currentLinkedPr ? (
       <ThreadPullRequestBadgeControl
         render={<InlineButton />}
         badge={prBadgeShape}
@@ -1569,7 +1610,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       fallbackProjects={projectIconFallbacks}
       className={cn(
         "size-4 shrink-0",
-        variant === "outline" &&
+        (variant === "outline" || (searchResult && !searchResult.isHighlighted)) &&
           variantAction === "unsettle" &&
           `transition-opacity ${DIMMED_PROJECT_ICON_CLASS_NAME}`,
       )}
@@ -2173,8 +2214,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   return (
     <li
-      data-thread-item={threadKey}
-      data-sidebar-section={props.section}
+      {...(searchResult
+        ? {
+            role: "presentation",
+            ref: searchResult.scrollIntoView ? scrollHighlightedResultIntoView : undefined,
+          }
+        : { "data-thread-item": threadKey, "data-sidebar-section": props.section })}
       {...sortableRootProps}
       {...(fileDropHandlers ?? {})}
       // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
@@ -2192,10 +2237,6 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         render={
           <div
             ref={rowRef}
-            role="button"
-            tabIndex={0}
-            data-sidebar-row={threadKey}
-            data-sidebar-parent={props.navigationParent}
             aria-label={accessibility.label}
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
@@ -2204,10 +2245,34 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             onClick={handleClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
-            onPointerDown={intentPrefetch.onPointerDown}
-            onDoubleClick={handleDoubleClick}
-            onKeyDown={handleKeyDown}
             onContextMenu={handleContextMenu}
+            {...(searchResult
+              ? {
+                  ...searchResult.dragListeners,
+                  id: searchResult.id,
+                  role: "option",
+                  tabIndex: -1,
+                  "aria-selected": searchResult.isHighlighted,
+                  "aria-describedby": searchedPullRequestId,
+                  onMouseMove: searchResult.onHighlight,
+                  // Focus stays in the search box, as for Enter. A focused result would lose focus
+                  // as the results close, and its recovery scrolls the list away from the opened
+                  // thread. dnd-kit ignores a prevented press, so the drag listener runs first.
+                  onPointerDown: (event: ReactPointerEvent) => {
+                    intentPrefetch.onPointerDown?.();
+                    searchResult.dragListeners?.onPointerDown?.(event);
+                    event.preventDefault();
+                  },
+                }
+              : {
+                  role: "button",
+                  tabIndex: 0,
+                  "data-sidebar-row": threadKey,
+                  "data-sidebar-parent": props.navigationParent,
+                  onPointerDown: intentPrefetch.onPointerDown,
+                  onDoubleClick: handleDoubleClick,
+                  onKeyDown: handleKeyDown,
+                })}
           />
         }
       >
@@ -2356,243 +2421,120 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           )}
           {metaLine}
         </div>
+        {searchResult?.match ? (
+          <div className="px-(--sidebar-row-content-inset) pb-(--sidebar-content-inset)">
+            <ThreadSearchMatchExcerpt
+              match={{
+                source: searchResult.match.source,
+                snippet: searchResult.match.snippet,
+                query: searchResult.matchQuery,
+              }}
+            />
+          </div>
+        ) : null}
       </ThreadHoverCardTrigger>
     </li>
   );
 });
 
-const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
-  node?.scrollIntoView({ block: "nearest" });
-};
+const ignoreRowControl = () => {};
 
-export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
+/** A search result: the thread's card, as an option of the search field, which keeps the focus. */
+export const SidebarSearchResultRow = memo(function SidebarSearchResultRow({
+  isSettled,
+  resultId,
+  resultIndex,
+  isHighlighted,
+  isKeyboardHighlighted,
+  scrollIntoView,
+  searchMatch,
+  searchQuery,
+  searchMatchQuery,
+  onHighlight,
+  onSelect,
+  ...rowProps
+}: Pick<
+  SidebarThreadRowProps,
+  | "thread"
+  | "layout"
+  | "wokeAt"
+  | "isActive"
+  | "isRouteThread"
+  | "readOpensPullRequestsInRightPanel"
+  | "environmentLabel"
+  | "environmentMachine"
+  | "project"
+  | "projectIconFallbacks"
+  | "projectDisplayName"
+  | "providerEntryByInstanceId"
+  | "timestampFormat"
+  | "onThreadActivate"
+  | "onContextMenu"
+  | "onFileDropThreads"
+> & {
   isSettled: boolean;
-  thread: SidebarThreadSummary;
-  project: EnvironmentProject | null;
-  projectIconFallbacks?: ReadonlyArray<EnvironmentProject> | undefined;
-  projectDisplayName: string | null;
-  environmentLabel: string | null;
-  environmentMachine: EnvironmentMachineKind;
-  providerEntryByInstanceId: ReadonlyMap<string, SidebarProviderEntry>;
-  isHighlighted: boolean;
-  isKeyboardHighlighted?: boolean;
-  scrollIntoView: boolean;
-  isRouteActive: boolean;
   resultId: string;
   resultIndex: number;
+  isHighlighted: boolean;
+  isKeyboardHighlighted: boolean;
+  scrollIntoView: boolean;
   searchMatch: EnvironmentThreadSearchMatch | null;
   searchQuery: string;
   /** The query `searchMatch` was found for, which lags `searchQuery` while a search runs. */
-  searchMatchQuery?: string;
+  searchMatchQuery: string;
   onHighlight: (resultIndex: number) => void;
   onSelect: (thread: SidebarThreadSummary) => void;
-  onContextMenu: (
-    threadRef: ScopedThreadRef,
-    position: { x: number; y: number },
-    source: ContextMenuSource,
-  ) => void;
-  onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
-  const messages = useMessages();
-  const thread =
-    useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
-    props.thread;
-  const accessibility = resolveSidebarRowAccessibility({
-    title: thread.title,
-    statusLabel: null,
-    projectDisplayName: props.projectDisplayName,
-    isActive: props.isRouteActive,
-  });
-  const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+  const threadRef = scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id);
+  const thread = useQuietThreadShell(threadRef) ?? rowProps.thread;
+  const multiplePullRequestsSupported = useSupportsMultiplePullRequests(thread.environmentId);
   // Results only drag out as chat context; the row keeps its own listbox attributes.
-  const { listeners: dragListeners, setNodeRef: setDragNodeRef } = useDraggable({
-    id: scopedThreadKey(threadRef),
-  });
-  const { leaseLiveStatus, rowRef: leaseRowRef } = useSidebarRowSubscriptionLease(
-    props.isHighlighted || props.isRouteActive,
-  );
-  const isRegeneratingTitle = thread.titleRegeneration != null;
-  const rowRef = (row: HTMLElement | null) => {
-    setDragNodeRef(row);
-    return leaseRowRef(row);
-  };
-  const gitCwd = thread.worktreePath ?? props.project?.workspaceRoot ?? null;
-  const branchTarget =
-    leaseLiveStatus && (thread.branch != null || thread.worktreePath !== null) && gitCwd !== null
-      ? { environmentId: thread.environmentId, cwd: gitCwd }
-      : null;
-  const gitStatus = useEnvironmentQuery(
-    branchTarget === null
-      ? null
-      : vcsEnvironment.branch({
-          environmentId: branchTarget.environmentId,
-          input: { cwd: branchTarget.cwd },
-        }),
-  );
-  useAtomMount(vcsBranchRevalidation(branchTarget));
-  const visibleGitStatus = useRetainedValue(
-    JSON.stringify([thread.environmentId, gitCwd]),
-    gitStatus.data,
-  );
-  const checkoutThread = withoutRemovedCheckout(thread, visibleGitStatus, props.project);
-  const projectIconFallbacks = props.projectIconFallbacks ?? [];
-  const branchMismatch = resolveLocalCheckoutBranchMismatch({
-    effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
-    activeWorktreePath: thread.worktreePath,
-    activeThreadBranch: thread.branch,
-    currentGitBranch: visibleGitStatus?.refName ?? null,
-  });
-  const modelInstanceId = thread.runtime?.providerInstanceId ?? thread.modelSelection.instanceId;
-  const providerEntry = props.providerEntryByInstanceId.get(modelInstanceId) ?? null;
-  const showInstanceBadge =
-    providerEntry !== null &&
-    shouldShowInstanceBadge(providerEntry, props.providerEntryByInstanceId.values());
-  const selectedModel = providerEntry?.models.find(
-    (model) => model.slug === thread.modelSelection.model,
-  );
-  const modelLabel = selectedModel
-    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
-    : thread.modelSelection.model;
-  const runningTerminalIds = useThreadRunningTerminalIds({
-    environmentId: thread.environmentId,
-    threadId: thread.id,
-  });
-  const terminalStatus = terminalStatusFromRunningIds(runningTerminalIds, messages);
-  const [isFileDragOver, setIsFileDragOver] = useState(false);
-  const onFileDropThreads = props.onFileDropThreads;
-  const fileDropHandlers = makeWorkspaceFileDropHandlers({
-    setDragActive: (active) => setFileDragActive(setIsFileDragOver, active),
-    addFiles: (files) => {
-      onFileDropThreads(threadRef, files);
-    },
-    addFolders: () => {},
-  });
+  const { listeners, setNodeRef } = useDraggable({ id: scopedThreadKey(threadRef) });
   return (
-    <li
-      ref={props.scrollIntoView ? scrollHighlightedResultIntoView : undefined}
-      role="presentation"
-      className="list-none"
-      {...fileDropHandlers}
-    >
-      <ThreadHoverCardTrigger
-        card={
-          <SidebarThreadTooltip
-            thread={checkoutThread}
-            project={props.project}
-            projectIconFallbacks={projectIconFallbacks}
-            projectDisplayName={props.projectDisplayName}
-            environmentLabel={props.environmentLabel}
-            environmentMachine={props.environmentMachine}
-            providerEntry={providerEntry}
-            providerEntryByInstanceId={props.providerEntryByInstanceId}
-            showInstanceBadge={showInstanceBadge}
-            modelInstanceId={modelInstanceId}
-            modelLabel={modelLabel}
-            branchMismatch={branchMismatch}
-            terminalStatus={terminalStatus}
-            terminalProcessCount={runningTerminalIds.length}
-          />
-        }
-        render={
-          <button
-            ref={rowRef}
-            id={props.resultId}
-            type="button"
-            role="option"
-            tabIndex={-1}
-            aria-selected={props.isHighlighted}
-            aria-current={accessibility.current}
-            aria-describedby={`${props.resultId}-pr`}
-            aria-label={accessibility.label}
-            {...dragListeners}
-            onMouseMove={() => props.onHighlight(props.resultIndex)}
-            // Focus stays in the search box, as for Enter. A focused result would lose focus as
-            // the results close, and its recovery scrolls the list away from the opened thread.
-            // dnd-kit ignores a prevented press, so the drag listener runs first.
-            onPointerDown={(event) => {
-              dragListeners?.onPointerDown?.(event);
-              event.preventDefault();
-            }}
-            onClick={() => props.onSelect(props.thread)}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              props.onContextMenu(
-                threadRef,
-                { x: event.clientX, y: event.clientY },
-                contextMenuSourceOf(event),
-              );
-            }}
-            className={cn(
-              "group/sidebar-row flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
-              props.isHighlighted || props.isRouteActive
-                ? "bg-sidebar-row-active text-sidebar-foreground"
-                : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-              // Show the focus ring only for keyboard navigation; keep the forced-colors outline for active selection.
-              props.isKeyboardHighlighted && "ring-2 ring-inset ring-ring",
-              props.isHighlighted &&
-                "forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2",
-              isFileDragOver && "ring-1 ring-inset ring-primary/70",
-              isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
-            )}
-          />
-        }
-      >
-        {props.project ? (
-          <ProjectFavicon
-            project={props.project}
-            fallbackProjects={projectIconFallbacks}
-            className={cn(
-              "size-4 shrink-0 transition-opacity",
-              props.isSettled &&
-                !props.isRouteActive &&
-                !props.isHighlighted &&
-                "opacity-40 grayscale group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0",
-            )}
-          />
-        ) : null}
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2.5">
-            <span
-              ref={isRegeneratingTitle ? observeVisibleAnimation : undefined}
-              className={cn(
-                "min-w-0 flex-1 truncate",
-                props.isSettled ? "font-normal" : "font-medium",
-                isRegeneratingTitle
-                  ? "relative text-muted-foreground"
-                  : props.isSettled && !props.isHighlighted && !props.isRouteActive
-                    ? "text-secondary-label/70 group-hover/sidebar-row:text-foreground"
-                    : "text-foreground",
-              )}
-              dir={textDirection(thread.title)}
-            >
-              {thread.title}
-              {isRegeneratingTitle ? (
-                <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>
-              ) : null}
-            </span>
-            <span id={`${props.resultId}-pr`} className="contents">
-              <ThreadSearchPullRequestNumber
-                thread={thread}
-                query={props.searchQuery}
-                enabled={leaseLiveStatus}
-                settled={props.isSettled}
-              />
-            </span>
-            <span className="min-w-8 shrink-0 text-right text-xs text-muted-foreground/55 tabular-nums">
-              <RelativeTimeLabel timestamp={resolveThreadActivityTimestamp(thread)} />
-            </span>
-          </span>
-          {props.searchMatch ? (
-            <ThreadSearchMatchExcerpt
-              match={{
-                source: props.searchMatch.source,
-                snippet: props.searchMatch.snippet,
-                query: props.searchMatchQuery ?? props.searchQuery,
-              }}
-            />
-          ) : null}
-        </span>
-      </ThreadHoverCardTrigger>
-    </li>
+    <SidebarThreadRow
+      {...rowProps}
+      thread={thread}
+      variant="card"
+      variantAction={isSettled ? "unsettle" : "settle"}
+      searchResult={{
+        id: resultId,
+        isHighlighted,
+        isKeyboardHighlighted,
+        scrollIntoView,
+        match: searchMatch,
+        query: searchQuery,
+        matchQuery: searchMatchQuery,
+        dragListeners: listeners,
+        dragRef: setNodeRef,
+        onHighlight: () => onHighlight(resultIndex),
+      }}
+      onThreadClick={(event) => {
+        if (!isSidebarNestedLinkClick(event.target)) onSelect(rowProps.thread);
+      }}
+      multiplePullRequestsSupported={multiplePullRequestsSupported}
+      isPinned={thread.pinnedAt != null}
+      // The controls a card swaps in on hover would take the focus from the search field.
+      settlementSupported={false}
+      snoozeSupported={false}
+      pinningSupported={false}
+      snoozedUntil={null}
+      dropVerb={null}
+      dragOverPinned={false}
+      sweepAction={null}
+      jumpLabel={null}
+      isRenaming={false}
+      renamingTitle=""
+      onStartRename={ignoreRowControl}
+      onRenameTitleChange={ignoreRowControl}
+      onCommitRename={ignoreRowControl}
+      onCancelRename={ignoreRowControl}
+      onSettle={ignoreRowControl}
+      onActionSweepStart={ignoreRowControl}
+      onUnsettle={ignoreRowControl}
+      onSnooze={ignoreRowControl}
+      onUnsnooze={ignoreRowControl}
+      onUnpin={ignoreRowControl}
+      onAcknowledgeWoke={ignoreRowControl}
+    />
   );
 });

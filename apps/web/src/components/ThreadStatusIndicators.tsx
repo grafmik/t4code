@@ -1417,6 +1417,14 @@ function settledPrHoverColorClass(state: ThreadPullRequestBadge["state"]): strin
   }
 }
 
+/** Whether the search names one of the thread's pull requests, which its row then shows. */
+export function searchNamesThreadPullRequest(thread: SidebarThreadSummary, query: string): boolean {
+  return (
+    findNamedThreadPullRequest(foldSearchQuery(query), threadSearchPullRequests(thread)) !==
+      undefined || pullRequestMatchesSearchQuery(thread, query)
+  );
+}
+
 // Search rows are already buttons, so this renders the sidebar badge's look without its controls.
 export function ThreadSearchPullRequestNumber({
   thread,

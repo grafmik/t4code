@@ -685,6 +685,45 @@ function SearchMatchExcerpt(props: {
   );
 }
 
+/** Under a search result's title: its project, unless the row names it already, then its match. */
+function searchDetails(input: {
+  readonly context: Pick<
+    ThreadRowContext,
+    "projectDisplayName" | "searchMatch" | "searchQuery" | "titleQuery"
+  >;
+  readonly rowNamesProject: boolean;
+  readonly tone: ThreadRowTone;
+  readonly style?: { readonly opacity: number };
+}) {
+  const { context, tone, style } = input;
+  const projectName =
+    context.titleQuery !== "" && !input.rowNamesProject ? context.projectDisplayName : null;
+  if (!projectName && context.searchMatch === undefined) return null;
+  return (
+    <>
+      {projectName ? (
+        <Text
+          fontSize={13}
+          color={tone.status ?? tone.muted}
+          numberOfLines={1}
+          {...(style === undefined ? {} : { style })}
+        >
+          {projectName}
+        </Text>
+      ) : null}
+      {context.searchMatch === undefined ? null : (
+        <SearchMatchExcerpt
+          match={context.searchMatch}
+          query={context.searchQuery}
+          fontSize={13}
+          tone={tone}
+          {...(style === undefined ? {} : { style })}
+        />
+      )}
+    </>
+  );
+}
+
 type RowMenuAction = ThreadListMenuAction & {
   readonly subtitle?: string;
   readonly destructive?: boolean;
@@ -841,11 +880,20 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const statusColor =
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
+  const layout = outline
+    ? threadGroupRowLayout(outline.differences, context.rowLayout)
+    : context.rowLayout;
+  const details = searchDetails({
+    context,
+    rowNamesProject: [layout.top, layout.middle, layout.bottom].some((line) =>
+      line.some((token) => token.id === "projectName"),
+    ),
+    tone,
+    style: fadeStyle,
+  });
   return (
     <ThreadRowLines
-      layout={
-        outline ? threadGroupRowLayout(outline.differences, context.rowLayout) : context.rowLayout
-      }
+      layout={layout}
       projectIconReplacement={props.projectIconReplacement}
       content={{
         tone,
@@ -946,15 +994,9 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       }
       error={threadCardError(thread, card.status, theme, tone)}
       belowTitle={
-        context.searchMatch === undefined ? undefined : (
+        details === null ? undefined : (
           <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
-            <SearchMatchExcerpt
-              match={context.searchMatch}
-              query={context.searchQuery}
-              fontSize={13}
-              tone={tone}
-              style={fadeStyle}
-            />
+            {details}
           </View>
         )
       }
@@ -1037,6 +1079,7 @@ function defaultThreadCard(
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const error = threadCardError(thread, card.status, theme, tone);
+  const details = searchDetails({ context, rowNamesProject: false, tone, style: fadeStyle });
   return (
     <>
       <View layout={TOP_ROW_LAYOUT}>
@@ -1110,16 +1153,8 @@ function defaultThreadCard(
           })}
         </View>
       </View>
-      {context.searchMatch === undefined ? null : (
-        <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
-          <SearchMatchExcerpt
-            match={context.searchMatch}
-            query={context.searchQuery}
-            fontSize={13}
-            tone={tone}
-            style={fadeStyle}
-          />
-        </View>
+      {details === null ? null : (
+        <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>{details}</View>
       )}
       <View layout={project === null ? SUB_ROW_FLUSH_LAYOUT : SUB_ROW_INSET_LAYOUT}>
         {error !== null ? (
@@ -1793,14 +1828,7 @@ function ThreadListRowView(props: ThreadRowData) {
               style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             />
           )}
-          {context.searchMatch === undefined ? null : (
-            <SearchMatchExcerpt
-              match={context.searchMatch}
-              query={context.searchQuery}
-              fontSize={13}
-              tone={tone}
-            />
-          )}
+          {searchDetails({ context, rowNamesProject: inFolder, tone })}
         </View>
         {hostPressure === null ? null : (
           <ThreadHostPressureIcon

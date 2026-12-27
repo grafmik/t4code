@@ -936,6 +936,7 @@ export function HomeScreen(props: HomeScreenProps) {
             : null
         }
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
+        searching={hasSearchQuery}
         searchMatch={searchMatch}
         // Only rows that show the query get it, so a new one does not render the others.
         searchQuery={searchMatch ? threadSearch.query : ""}
