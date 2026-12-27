@@ -217,20 +217,22 @@ const SIDEBAR_FOLDER_ROW_LAYOUT = {
 } as const;
 const TOP_ROW_LAYOUT = {
   flexDirection: "row" as const,
-  alignItems: "flex-start" as const,
+  alignItems: "center" as const,
   gap: 8,
-  minHeight: TITLE_LINE_HEIGHT * 2,
+  minHeight: METADATA_LINE_HEIGHT,
 };
-const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
+const TITLE_ROW_LAYOUT = {
+  flexDirection: "row" as const,
+  marginTop: 4,
+  minHeight: TITLE_LINE_HEIGHT,
+};
 const CARD_TITLE_LAYOUT = { ...FLEX_ONE_LAYOUT, ...TITLE_TEXT_LAYOUT };
 const STATUS_CLUSTER_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
   gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-  // apps/mobile's 17 pt label line sits 1 pt above the title line's center.
-  paddingBottom: 2,
+  minHeight: METADATA_LINE_HEIGHT,
 };
 const ROW_CENTER_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const };
 const PROVIDER_CLUSTER_LAYOUT = {
@@ -257,19 +259,11 @@ const PR_PRESSABLE_LAYOUT = {
   marginLeft: -2,
   padding: 10,
 };
-const SUB_ROW_INSET_LAYOUT = {
+const SUB_ROW_LAYOUT = {
   marginTop: 4,
   flexDirection: "row" as const,
   alignItems: "center" as const,
   minHeight: METADATA_LINE_HEIGHT,
-  paddingLeft: TITLE_INSET,
-};
-const SUB_ROW_FLUSH_LAYOUT = {
-  marginTop: 4,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  minHeight: METADATA_LINE_HEIGHT,
-  paddingLeft: 0,
 };
 const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
@@ -878,6 +872,12 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
   const layout = outline
     ? threadGroupRowLayout(outline.differences, context.rowLayout)
     : context.rowLayout;
+  const iconLeadsTitle =
+    project !== null &&
+    [layout.top, layout.middle, layout.bottom].some((line) => {
+      const icon = line.findIndex((token) => token.id === "projectIcon");
+      return icon !== -1 && icon < line.findIndex((token) => token.id === "title");
+    });
   const details = searchDetails({
     context,
     rowNamesProject: [layout.top, layout.middle, layout.bottom].some((line) =>
@@ -990,9 +990,7 @@ export function threadCardLines(props: ThreadCardProps, theme: Theme, m: Message
       error={threadCardError(thread, card.status, theme, tone)}
       belowTitle={
         details === null ? undefined : (
-          <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
-            {details}
-          </View>
+          <View layout={iconLeadsTitle ? SEARCH_INSET_LAYOUT : SEARCH_FLUSH_LAYOUT}>{details}</View>
         )
       }
     />
@@ -1074,13 +1072,13 @@ function defaultThreadCard(
   const project = context.project;
   const tone = props.tone ?? themeRowStyles(theme).screenTone;
   const error = threadCardError(thread, card.status, theme, tone);
-  const details = searchDetails({ context, rowNamesProject: false, tone, style: fadeStyle });
+  const details = searchDetails({ context, rowNamesProject: true, tone, style: fadeStyle });
   return (
     <>
       <View layout={TOP_ROW_LAYOUT}>
-        {project === null ? null : (
-          <View layout={PROJECT_ICON_WRAP_LAYOUT}>
-            {props.projectIconReplacement ?? (
+        {project === null
+          ? null
+          : (props.projectIconReplacement ?? (
               <ProjectFavicon
                 environmentId={thread.environmentId}
                 projectTitle={project.title}
@@ -1093,9 +1091,43 @@ function defaultThreadCard(
                   ? {}
                   : { fallbackProjects: context.projectIconFallbacks })}
               />
-            )}
-          </View>
-        )}
+            ))}
+        <Text
+          fontSize={13}
+          color={tone.tertiary}
+          numberOfLines={1}
+          iosRenderer="core-text"
+          layout={FLEX_ONE_LAYOUT}
+          style={fadeStyle}
+        >
+          {context.projectDisplayName ?? ""}
+        </Text>
+        <View layout={STATUS_CLUSTER_LAYOUT}>
+          {props.hasQueuedMessages ? (
+            <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
+          ) : null}
+          {props.pinned ? (
+            <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
+          ) : null}
+          {live.hostPressure === null ? null : (
+            <ThreadHostPressureIcon
+              note={live.hostPressure}
+              opacity={fadeOpacity}
+              {...(tone.status === null ? {} : { color: tone.status })}
+            />
+          )}
+          {renderStatusControl({
+            card,
+            environmentId: thread.environmentId,
+            timeLabel: props.timeLabel,
+            tone,
+            theme,
+            m,
+            onAcknowledgeWoke: live.onAcknowledgeWoke,
+          })}
+        </View>
+      </View>
+      <View layout={TITLE_ROW_LAYOUT}>
         {cardTitleParts === null ? (
           <Text
             fontSize={16}
@@ -1123,35 +1155,9 @@ function defaultThreadCard(
             />
           </View>
         )}
-        <View layout={STATUS_CLUSTER_LAYOUT}>
-          {props.hasQueuedMessages ? (
-            <Icon name="tray.and.arrow.up" size={12} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {props.pinned ? (
-            <Icon name="pin" size={11} color={tone.muted} opacity={fadeOpacity} />
-          ) : null}
-          {live.hostPressure === null ? null : (
-            <ThreadHostPressureIcon
-              note={live.hostPressure}
-              opacity={fadeOpacity}
-              {...(tone.status === null ? {} : { color: tone.status })}
-            />
-          )}
-          {renderStatusControl({
-            card,
-            environmentId: thread.environmentId,
-            timeLabel: props.timeLabel,
-            tone,
-            theme,
-            m,
-            onAcknowledgeWoke: live.onAcknowledgeWoke,
-          })}
-        </View>
       </View>
-      {details === null ? null : (
-        <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>{details}</View>
-      )}
-      <View layout={project === null ? SUB_ROW_FLUSH_LAYOUT : SUB_ROW_INSET_LAYOUT}>
+      {details === null ? null : <View layout={SEARCH_FLUSH_LAYOUT}>{details}</View>}
+      <View layout={SUB_ROW_LAYOUT}>
         {error !== null ? (
           <Text
             fontSize={13}
@@ -1689,9 +1695,12 @@ function ThreadListRowView(props: ThreadRowData) {
     context.syncing === true &&
     (folderCard?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
   const syncStyle = syncDimmed ? OPACITY_SYNC_STYLE : OPACITY_FULL_STYLE;
+  // The default card leaves out the two items few threads have; a row with one draws every line.
   const usesCustomLayout =
     variant === "card" &&
-    !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
+    (firstIssue !== undefined ||
+      (thread.runningSubagentCount ?? 0) > 0 ||
+      !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT));
   const showsSlimIssues =
     variant !== "card" &&
     firstIssue !== undefined &&

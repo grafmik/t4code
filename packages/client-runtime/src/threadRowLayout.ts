@@ -77,13 +77,10 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's thread list keeps its two-line look until someone edits the layout. */
+/** T4: the phone draws the sidebar's card, so a thread reads the same everywhere; long titles wrap. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
-  top: ["projectIcon", "title:wrap", "time"],
-  middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
-  keep: ["middle", "bottom"],
+  ...DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
+  middle: ["title:wrap"],
 };
 
 export function resolveSidebarRowLayout(

@@ -212,7 +212,7 @@ interface HomeScreenProps {
   readonly onOpenLauncherProject: OpenLauncherProject;
 }
 
-const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 72;
+const ESTIMATED_THREAD_LIST_ROW_HEIGHT = 88;
 
 type HomeListItem =
   | ThreadListRowItem
