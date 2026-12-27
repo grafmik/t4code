@@ -1,18 +1,13 @@
 import { Image } from "expo-image";
 import { Defs, LinearGradient, Path, Stop, Svg } from "react-native-svg";
 import { View } from "react-native";
-import {
-  normalizeProviderAccentColor,
-  providerAccentForegroundColor,
-  providerInstanceInitials,
-  providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
 import { useId, useState } from "react";
 
 export { providerInstanceNameLabel } from "@t3tools/client-runtime/state/thread-provider-instance";
 import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts/acpRegistry";
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "./ui/AppText";
+import { cn } from "../lib/cn";
 import {
   elevenLabsIcon,
   getProviderClient,
@@ -166,80 +161,28 @@ export function ProviderIcon(props: ProviderIconProps) {
   );
 }
 
+/** T4: the account is named in full beside its logo, not by two initials on a tab. */
 export function ProviderInstanceIcon(props: {
-  readonly iconUrl?: string | null;
+  readonly iconUrl?: string | null | undefined;
   readonly provider: string | null | undefined;
   readonly size?: number;
   readonly displayName: string;
-  readonly accentColor?: string;
-  readonly showBadge?: boolean;
-  readonly badgeText?: string;
-  readonly surfaceColor?: string;
-  /** "corner" keeps the logo centered in a fixed slot; the tab then hangs outside it. */
-  readonly badgePlacement?: "inline" | "corner";
-  readonly surfaceClassName?: string;
+  /** "stacked" sets the name under the logo, for narrow rails. */
+  readonly namePlacement?: "inline" | "stacked";
 }) {
-  const { themeAppearance } = useAppearancePreferences();
-  const isDarkMode = themeAppearance === "dark";
-  const size = props.size ?? 16;
-  const accentColor = normalizeProviderAccentColor(props.accentColor);
-  const tab = providerInstanceTabMetrics(size);
-  const corner = props.badgePlacement === "corner";
-  const badge = props.showBadge ? (
-    <View
-      className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
-      style={{
-        height: tab.height + tab.ring * 2,
-        ...(corner
-          ? { width: tab.cornerWidth + tab.ring * 2 }
-          : { paddingHorizontal: tab.paddingHorizontal }),
-        borderRadius: tab.borderRadius + tab.ring,
-        borderWidth: tab.ring,
-        ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
-        backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
-        alignItems: "center",
-        justifyContent: "center",
-        ...(corner ? {} : { marginLeft: -tab.overlap, marginBottom: -tab.drop }),
-      }}
-    >
-      <Text
-        numberOfLines={1}
-        style={{
-          fontSize: tab.fontSize,
-          fontWeight: "700",
-          lineHeight: tab.height,
-          letterSpacing: 0.3,
-          color: accentColor
-            ? providerAccentForegroundColor(accentColor)
-            : isDarkMode
-              ? "#ffffff"
-              : "#171717",
-        }}
-      >
-        {props.badgeText ?? providerInstanceInitials(props.displayName)}
-      </Text>
-    </View>
-  ) : null;
+  const stacked = props.namePlacement === "stacked";
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={size} />
-      {corner && badge ? (
-        // An absolute view is capped at the logo width, so a wider anchor holds the tab.
-        <View
-          pointerEvents="none"
-          style={{
-            position: "absolute",
-            left: size - tab.overlap,
-            bottom: -tab.drop,
-            width: 40,
-            alignItems: "flex-start",
-          }}
-        >
-          {badge}
-        </View>
-      ) : (
-        badge
-      )}
+    <View className={stacked ? "max-w-full items-center gap-0.5" : "flex-row items-center gap-1"}>
+      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={props.size} />
+      <Text
+        className={cn(
+          "font-t3-medium text-foreground-muted",
+          stacked ? "max-w-full text-center text-3xs" : "max-w-28 text-xs",
+        )}
+        numberOfLines={stacked ? 2 : 1}
+      >
+        {props.displayName}
+      </Text>
     </View>
   );
 }

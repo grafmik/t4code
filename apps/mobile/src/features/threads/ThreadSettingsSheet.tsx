@@ -968,22 +968,19 @@ function ModelRail() {
               accessibilityLabel={label}
               accessibilityState={{ selected }}
               className={cn(
-                "size-[46px] items-center justify-center rounded-xl active:opacity-60 android:size-[48px]",
+                "min-h-[46px] w-[46px] items-center justify-center rounded-xl py-1 active:opacity-60 android:min-h-[48px] android:w-[48px]",
                 selected && "bg-grouped-card",
               )}
               onPress={() => session.selectRail(key)}
             >
               {model ? (
-                <View style={{ opacity: selected ? 1 : 0.72 }}>
+                <View className="max-w-full" style={{ opacity: selected ? 1 : 0.72 }}>
                   {model.providerBadge?.showBadge ? (
                     <ProviderInstanceIcon
                       provider={model.providerDriver}
                       iconUrl={model.providerIconUrl}
                       displayName={model.providerLabel}
-                      accentColor={model.providerBadge?.accentColor}
-                      badgeText={model.providerBadge.initials}
-                      showBadge
-                      surfaceClassName={selected ? "border-grouped-card" : "border-screen"}
+                      namePlacement="stacked"
                       size={24}
                     />
                   ) : (

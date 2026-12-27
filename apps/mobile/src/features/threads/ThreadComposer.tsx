@@ -950,7 +950,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         provider={selectedProviderStatus?.driver}
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
-        surfaceColor={composerPanel}
         iconOnly={!compactEditor.isExpanded}
         onPress={openSettings}
       />

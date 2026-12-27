@@ -131,7 +131,12 @@ import {
   isMediaAttachment,
   UserMessageMedia,
 } from "./MessageAttachments.tsx";
-import { SubagentProviderMark, useSubagentProvider, SubagentStatusDot } from "./SubagentMeta.tsx";
+import {
+  SubagentAccountName,
+  SubagentProviderMark,
+  useSubagentProvider,
+  SubagentStatusDot,
+} from "./SubagentMeta.tsx";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation.ts";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { type WorktreeSetupCardProps, WorktreeSetupFoldChip } from "./WorktreeSetupCard.tsx";
@@ -1939,11 +1944,14 @@ function AgentMark(props: {
   item: Extract<OrchestrationV2ProjectedTurnItem["item"], { type: "subagent" }>;
 }) {
   const { threadRef } = useActions();
+  const provider = useSubagentProvider(threadRef.environmentId, props.item);
   return (
-    <SubagentProviderMark
-      provider={useSubagentProvider(threadRef.environmentId, props.item)}
-      size={16}
-    />
+    <>
+      <View layout={ICON_SLOT}>
+        <SubagentProviderMark provider={provider} size={16} />
+      </View>
+      <SubagentAccountName provider={provider} />
+    </>
   );
 }
 
@@ -1979,9 +1987,7 @@ function Subagents({
             }}
             layout={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6 }}
           >
-            <View layout={ICON_SLOT}>
-              <AgentMark item={agent} />
-            </View>
+            <AgentMark item={agent} />
             <Text
               fontSize={14}
               fontWeight="medium"

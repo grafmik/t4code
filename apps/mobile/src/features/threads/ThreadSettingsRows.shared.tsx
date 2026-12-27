@@ -1,7 +1,7 @@
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
-import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
@@ -64,24 +64,11 @@ export function ModelRowContent(
         {props.leadingSelection}
         {props.showProvider ? (
           <View className="w-[20px] shrink-0 items-center justify-center">
-            {badge?.showBadge ? (
-              <ProviderInstanceIcon
-                iconUrl={props.option.providerIconUrl}
-                provider={props.option.providerDriver}
-                displayName={badge.displayName}
-                accentColor={badge.accentColor}
-                badgeText={badge.initials}
-                showBadge
-                surfaceClassName={props.selected ? "border-grouped-card" : "border-screen"}
-                size={20}
-              />
-            ) : (
-              <ProviderIcon
-                iconUrl={props.option.providerIconUrl}
-                provider={props.option.providerDriver}
-                size={20}
-              />
-            )}
+            <ProviderIcon
+              iconUrl={props.option.providerIconUrl}
+              provider={props.option.providerDriver}
+              size={20}
+            />
           </View>
         ) : null}
         <View className="min-w-0 flex-1 py-1.5">

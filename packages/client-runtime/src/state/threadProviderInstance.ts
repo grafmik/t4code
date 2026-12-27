@@ -1,4 +1,3 @@
-import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
@@ -64,16 +63,9 @@ export function createThreadRowProviderInstanceResolver(
   };
 }
 
-/** Local ACP agents share one fallback glyph, so a badge alone cannot tell instances apart. */
-export function providerInstanceNameLabel(props: {
-  readonly provider: string | null | undefined;
-  readonly iconUrl?: string | null | undefined;
-  readonly displayName: string;
-  readonly showBadge: boolean;
-}): string | null {
-  return props.showBadge &&
-    props.provider === "acpRegistry" &&
-    resolveOfficialAcpRegistryIconUrl(props.iconUrl) === null
-    ? props.displayName
-    : null;
+/** T4: a thread row names the account in full, not by two initials on its logo. */
+export function providerInstanceNameLabel(
+  instance: Pick<ThreadRowProviderInstance, "displayName" | "showBadge">,
+): string | null {
+  return instance.showBadge ? instance.displayName : null;
 }

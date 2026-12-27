@@ -134,7 +134,6 @@ function useSampleChipContent(): ThreadRowItemContent {
       icon: "accent-foreground-tertiary",
       mutedIcon: "accent-foreground-muted",
       time: "text-foreground-tertiary",
-      providerSurfaceColor: undefined,
     },
   };
 }

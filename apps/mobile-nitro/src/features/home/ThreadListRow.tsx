@@ -88,7 +88,7 @@ import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, chooseOption, copyText } from "../../ui/uikit.ts";
-import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
+import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import {
   ThreadHostPressureIcon,
   type ThreadHostPressureNote,
@@ -274,7 +274,7 @@ const SUB_ROW_FLUSH_LAYOUT = {
 const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
 const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
-const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
+const PROVIDER_NAME_LAYOUT = { marginLeft: 4, maxWidth: 140 } as const;
 const DIVIDER_LAYOUT = { height: 1, marginLeft: 20 } as const;
 const SELECTION_WRAP_LAYOUT = {
   flexDirection: "row" as const,
@@ -806,12 +806,7 @@ function threadCardProvider(thread: EnvironmentThreadShell, context: CardContext
     instance,
     iconUrl,
     historyDrivers: resolveThreadListProviderDrivers(thread, context.providers).slice(0, -1),
-    nameLabel: providerInstanceNameLabel({
-      provider: instance.driverKind,
-      iconUrl,
-      displayName: instance.displayName,
-      showBadge: instance.showBadge,
-    }),
+    nameLabel: providerInstanceNameLabel(instance),
   };
 }
 
@@ -1225,13 +1220,10 @@ function defaultThreadCard(
                 <ProviderIcon driver={driver} size={12} opacity={0.3 * fadeOpacity} />
               </View>
             ))}
-            <ProviderInstanceIcon
+            <ProviderIcon
               driver={provider.instance.driverKind}
               size={14}
               iconUrl={provider.iconUrl}
-              displayName={provider.instance.displayName}
-              accentColor={provider.instance.accentColor}
-              showBadge={provider.instance.showBadge}
               opacity={fadeOpacity}
             />
             {provider.nameLabel === null ? null : (

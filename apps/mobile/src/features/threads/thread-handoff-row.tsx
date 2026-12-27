@@ -122,7 +122,6 @@ export function ThreadHandoffRow(props: {
   environmentId: EnvironmentId;
   projectedItem: OrchestrationV2ProjectedTurnItem;
   iconColor: ColorValue;
-  surfaceColor: string;
 }) {
   const gt = useGT();
   const { item } = props.projectedItem;
@@ -138,7 +137,6 @@ export function ThreadHandoffRow(props: {
       environmentId={props.environmentId}
       endpoints={endpoints}
       iconColor={color}
-      surfaceColor={props.surfaceColor}
       label={gt`Context handoff`}
       failed={item.status === "failed"}
     />
@@ -149,7 +147,6 @@ export function ThreadHandoffDivider(props: {
   environmentId: EnvironmentId;
   endpoints: HandoffEndpoints;
   iconColor: ColorValue;
-  surfaceColor: string;
   label: string;
   failed?: boolean;
 }) {
@@ -170,7 +167,6 @@ export function ThreadHandoffDivider(props: {
         acpRegistryAgentId: typeof agentId === "string" ? agentId.trim() || undefined : undefined,
       };
     }),
-    surfaceColor: props.surfaceColor,
   };
   return (
     <ThreadContextDivider
@@ -206,7 +202,6 @@ function HandoffEndpoint(props: {
   instanceId: ProviderInstanceId;
   model?: string | undefined;
   providers: ReadonlyArray<HandoffProvider>;
-  surfaceColor: string;
 }) {
   const gt = useGT();
   const provider = props.providers.find((candidate) => candidate.instanceId === props.instanceId);
@@ -237,9 +232,6 @@ function HandoffEndpoint(props: {
           iconUrl={provider.iconUrl}
           size={14}
           displayName={resolveProviderInstanceDisplayName(provider)}
-          accentColor={provider.accentColor}
-          showBadge
-          surfaceColor={props.surfaceColor}
         />
       ) : (
         <ProviderIcon

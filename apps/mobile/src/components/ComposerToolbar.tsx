@@ -35,9 +35,8 @@ export function ComposerInlineControl(props: {
   readonly icon?: ComponentProps<typeof SymbolView>["name"];
   readonly renderIcon?: (size: number) => ReactNode;
   readonly label: string;
-  readonly labelEllipsizeMode?: ComponentProps<typeof Text>["ellipsizeMode"];
+  /** Gives up its room before the label does. */
   readonly suffix?: ReactNode;
-  readonly suffixWidth?: number;
   /** Show only the icon and chevron; the label still names the control for accessibility. */
   readonly iconOnly?: boolean;
   readonly maxWidth?: ViewStyle["maxWidth"];
@@ -108,17 +107,13 @@ export function ComposerInlineControl(props: {
                     : "text-foreground-muted",
               )}
               numberOfLines={1}
-              ellipsizeMode={props.labelEllipsizeMode}
             >
               {props.label}
             </Text>
           </Animated.View>
         )}
         {!props.iconOnly && props.suffix ? (
-          <View
-            className={cn("min-w-0", props.suffixWidth === undefined ? "shrink" : "shrink-0")}
-            style={{ width: props.suffixWidth }}
-          >
+          <View className="min-w-0" style={{ flexShrink: 100 }}>
             {props.suffix}
           </View>
         ) : null}

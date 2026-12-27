@@ -20,7 +20,7 @@ import { View } from "react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
-import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIcon";
+import { ProviderIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useQuietThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
@@ -211,21 +211,22 @@ export function SubagentProviderMark(props: {
   readonly provider: SubagentProvider;
   readonly size: number;
 }) {
-  const { provider, showBadge, driver } = props.provider;
-  return showBadge && provider ? (
-    <ProviderInstanceIcon
-      provider={provider.driver}
-      iconUrl={provider.iconUrl}
-      size={props.size}
-      displayName={resolveProviderInstanceDisplayName(provider)}
-      accentColor={provider.accentColor}
-      showBadge
-    />
-  ) : driver === undefined ? (
+  const { provider, driver } = props.provider;
+  return driver === undefined ? (
     <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
   ) : (
     <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
   );
+}
+
+/** T4: the account a subagent runs on, for rows that show its logo alone. */
+export function SubagentAccountName(props: { readonly provider: SubagentProvider }) {
+  const { provider, showBadge } = props.provider;
+  return showBadge && provider ? (
+    <Text className="max-w-28 shrink-0 text-xs text-foreground-muted" numberOfLines={1}>
+      {resolveProviderInstanceDisplayName(provider)}
+    </Text>
+  ) : null;
 }
 
 /** The provider's icon, then its name and the given labels as one truncating line. */

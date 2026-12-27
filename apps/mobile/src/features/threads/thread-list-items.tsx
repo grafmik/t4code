@@ -100,11 +100,7 @@ import type {
   ThreadListVariant,
 } from "@t3tools/client-runtime/state/thread-list";
 import type { HomeProjectScope } from "../home/homeThreadList";
-import {
-  ProviderIcon,
-  ProviderInstanceIcon,
-  providerInstanceNameLabel,
-} from "../../components/ProviderIcon";
+import { ProviderIcon, providerInstanceNameLabel } from "../../components/ProviderIcon";
 import { useNowAfter } from "../../lib/clock";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -1349,7 +1345,6 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
       time: selected
         ? selectedThreadRowColors.foregroundClassName
         : rowAppearance.tertiaryForegroundClassName,
-      providerSurfaceColor: rowAppearance.providerIconSurfaceColor,
     },
   };
   const draftStatus = isDraft ? (
@@ -1604,14 +1599,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   }, [thread, props.providers]);
 
   const providerInstance = props.providerInstance;
-  const providerNameLabel = providerInstance
-    ? providerInstanceNameLabel({
-        provider: providerInstance.driverKind,
-        iconUrl: providerIconUrl,
-        displayName: providerInstance.displayName,
-        showBadge: providerInstance.showBadge,
-      })
-    : null;
+  const providerNameLabel = providerInstance ? providerInstanceNameLabel(providerInstance) : null;
   const livePr = useThreadPr(props.preview ? null : thread);
   const pr = props.preview ? presentThreadLinkedPullRequests(thread.pullRequests, m) : livePr;
   const prBadgeLabel = pr ? resolveThreadPrBadgeAction(pr, m).accessibilityLabel : null;
@@ -2423,7 +2411,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       time: selected
         ? selectedThreadRowColors.foregroundClassName
         : rowAppearance.tertiaryForegroundClassName,
-      providerSurfaceColor: rowAppearance.providerIconSurfaceColor,
     },
   };
   const showsError =
@@ -3001,7 +2988,6 @@ export interface ThreadRowItemContent {
     readonly icon: string;
     readonly mutedIcon: string;
     readonly time: string;
-    readonly providerSurfaceColor: string | undefined;
   };
 }
 
@@ -3196,18 +3182,10 @@ export function threadRowItemNode(
               <ProviderIcon provider={provider.driver} iconUrl={provider.iconUrl} size={12} />
             </View>
           ))}
-          <ProviderInstanceIcon
-            iconUrl={agents.iconUrl}
-            provider={agents.instance.driverKind}
-            size={14}
-            displayName={agents.instance.displayName}
-            accentColor={agents.instance.accentColor}
-            showBadge={agents.instance.showBadge}
-            surfaceColor={tone.providerSurfaceColor}
-          />
+          <ProviderIcon provider={agents.instance.driverKind} iconUrl={agents.iconUrl} size={14} />
           {agents.nameLabel ? (
             <Text
-              className={cn("ml-1.5 text-xs", tone.text)}
+              className={cn("ml-1 text-xs", tone.text)}
               ellipsizeMode="middle"
               numberOfLines={1}
               style={{ maxWidth: 140 }}

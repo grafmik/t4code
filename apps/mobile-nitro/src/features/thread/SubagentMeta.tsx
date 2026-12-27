@@ -30,7 +30,7 @@ import { serverEnvironment } from "../../state/server.ts";
 import { environmentThreadShells, projectAtomOrNone } from "../../state/threads.ts";
 import { Icon } from "../../ui/Icon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
+import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import type { SubagentRowTone } from "./threadAgentsPresentation.ts";
 
 type MetaSubagent = Pick<
@@ -234,22 +234,29 @@ export function SubagentProviderMark(props: {
   readonly size: number;
 }) {
   const theme = useTheme();
-  const { provider, showBadge, driver } = props.provider;
-  const name = provider ? resolveProviderInstanceDisplayName(provider) : null;
-  return showBadge && provider && name !== null ? (
-    <ProviderInstanceIcon
-      driver={provider.driver}
-      iconUrl={provider.iconUrl}
-      size={props.size}
-      displayName={name}
-      accentColor={provider.accentColor}
-      showBadge
-    />
-  ) : driver === undefined ? (
+  const { provider, driver } = props.provider;
+  return driver === undefined ? (
     <Icon name="cpu" size={props.size - 1} color={theme.iconMuted} />
   ) : (
     <ProviderIcon driver={driver} iconUrl={provider?.iconUrl} size={props.size} />
   );
+}
+
+/** T4: the account a subagent runs on, for rows that show its logo alone. */
+export function SubagentAccountName(props: { readonly provider: SubagentProvider }) {
+  const theme = useTheme();
+  const { provider, showBadge } = props.provider;
+  return showBadge && provider ? (
+    <Text
+      fontSize={12}
+      color={theme.muted}
+      numberOfLines={1}
+      iosRenderer="label"
+      layout={{ flexShrink: 0, maxWidth: 112 }}
+    >
+      {resolveProviderInstanceDisplayName(provider)}
+    </Text>
+  ) : null;
 }
 
 /** The provider's icon, then its name and the given labels as one truncating line. */

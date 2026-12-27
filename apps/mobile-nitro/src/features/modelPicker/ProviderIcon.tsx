@@ -1,9 +1,3 @@
-import {
-  normalizeProviderAccentColor,
-  providerAccentForegroundColor,
-  providerInstanceInitials,
-  providerInstanceTabMetrics,
-} from "@t3tools/client-runtime/state/provider-instance-display";
 import { resolveOfficialAcpRegistryIconUrl } from "@t3tools/contracts/acpRegistry";
 import { memo } from "react";
 import { Image, type ImageStyleProps, Text, View } from "nitro-ui-renderer";
@@ -96,77 +90,27 @@ export const ProviderIcon = memo(function ProviderIcon(props: {
   );
 });
 
-/**
- * apps/mobile's ProviderInstanceIcon: the provider's mark, with the instance's initials in its
- * accent color when several instances of a driver could be confused.
- */
-export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
+/** apps/mobile's ProviderInstanceIcon: the provider's mark, with the account's name beside it. */
+export function ProviderInstanceIcon(props: {
   readonly driver: string;
   readonly size: number;
   readonly iconUrl?: string | null | undefined;
   readonly displayName: string;
-  readonly accentColor?: string | undefined;
-  readonly showBadge: boolean;
-  readonly opacity?: number;
 }) {
   const theme = useTheme();
-  const isDarkMode = theme.appearance === "dark";
-  if (!props.showBadge) {
-    return (
-      <ProviderIcon
-        driver={props.driver}
-        size={props.size}
-        iconUrl={props.iconUrl}
-        opacity={props.opacity}
-      />
-    );
-  }
-  const accentColor = normalizeProviderAccentColor(props.accentColor);
-  const tab = providerInstanceTabMetrics(props.size);
-  const badgeDim = props.opacity !== undefined && props.opacity !== 1;
   return (
-    <View layout={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon
-        driver={props.driver}
-        size={props.size}
-        iconUrl={props.iconUrl}
-        opacity={props.opacity}
-      />
-      <View
-        layout={{
-          height: tab.height + tab.ring * 2,
-          paddingLeft: tab.paddingHorizontal,
-          paddingRight: tab.paddingHorizontal,
-          borderWidth: tab.ring,
-          marginLeft: -tab.overlap,
-          marginBottom: -tab.drop,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        style={{
-          background: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
-          borderColor: theme.screen,
-          cornerRadius: tab.borderRadius + tab.ring,
-          ...(badgeDim ? { opacity: props.opacity } : {}),
-        }}
+    <View layout={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <ProviderIcon driver={props.driver} size={props.size} iconUrl={props.iconUrl} />
+      <Text
+        fontSize={12}
+        fontWeight="medium"
+        color={theme.muted}
+        numberOfLines={1}
+        iosRenderer="label"
+        layout={{ maxWidth: 112 }}
       >
-        <Text
-          fontSize={tab.fontSize}
-          lineHeight={tab.height}
-          fontWeight="bold"
-          color={
-            accentColor
-              ? providerAccentForegroundColor(accentColor)
-              : isDarkMode
-                ? "#ffffff"
-                : "#171717"
-          }
-          numberOfLines={1}
-          iosRenderer="label"
-        >
-          {providerInstanceInitials(props.displayName)}
-        </Text>
-      </View>
+        {props.displayName}
+      </Text>
     </View>
   );
-});
+}

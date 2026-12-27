@@ -331,8 +331,6 @@ function HandoffEndpoint(props: {
           iconUrl={provider.iconUrl}
           size={14}
           displayName={resolveProviderInstanceDisplayName(provider)}
-          accentColor={provider.accentColor}
-          showBadge
         />
       ) : (
         <ProviderIcon

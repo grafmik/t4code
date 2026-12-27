@@ -21,7 +21,7 @@ import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { ProjectFavicon, type ProjectFaviconSource } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
-import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
+import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 
 const TITLE_LINE_HEIGHT = 23;
 const METADATA_LINE_HEIGHT = 17;
@@ -80,7 +80,7 @@ const PROVIDER_ROW_LAYOUT = {
   alignItems: "center" as const,
 };
 const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
-const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
+const PROVIDER_NAME_LAYOUT = { marginLeft: 4, maxWidth: 140 } as const;
 const FLEX_GROW_LAYOUT = { flex: 1 } as const;
 const FLEX_SHRINK_LAYOUT = { flexShrink: 1 } as const;
 const FLEX_NONE_LAYOUT = { flexShrink: 0 } as const;
@@ -406,13 +406,10 @@ export function renderThreadRowToken(
               <ProviderIcon driver={driver} size={12} opacity={0.3 * opacity} />
             </View>
           ))}
-          <ProviderInstanceIcon
+          <ProviderIcon
             driver={instance.driverKind}
             size={14}
             iconUrl={iconUrl}
-            displayName={instance.displayName}
-            accentColor={instance.accentColor}
-            showBadge={instance.showBadge}
             opacity={opacity}
           />
           {nameLabel === null ? null : (
