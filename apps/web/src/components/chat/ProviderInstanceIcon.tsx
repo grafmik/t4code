@@ -88,15 +88,14 @@ function resolveProviderInstanceAcpRegistryIconUrl(input: {
 }
 
 /** T4: the account's name, set beside its provider logo wherever the two letters used to be. */
-export function ProviderInstanceNameLabel(props: {
-  displayName: string;
-  className?: string | undefined;
-}) {
+export function ProviderInstanceNameLabel(props: { displayName: string; stacked?: boolean }) {
   return (
     <span
       className={cn(
-        "pointer-events-none min-w-0 max-w-28 truncate text-xs font-medium leading-none text-foreground/80",
-        props.className,
+        "pointer-events-none min-w-0 font-medium text-foreground/80",
+        props.stacked
+          ? "line-clamp-2 max-w-full text-center text-3xs wrap-break-word"
+          : "max-w-28 truncate text-xs leading-none",
       )}
       aria-hidden
     >
@@ -157,10 +156,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   // T4: the account is named in full beside its logo, not by two letters on a tab.
   const nameLabel =
     !isCustomEndpoint && props.showBadge && badgeContent === "initials" ? (
-      <ProviderInstanceNameLabel
-        displayName={props.displayName}
-        className={stacked ? "max-w-full text-3xs" : undefined}
-      />
+      <ProviderInstanceNameLabel displayName={props.displayName} stacked={stacked} />
     ) : null;
 
   return (
