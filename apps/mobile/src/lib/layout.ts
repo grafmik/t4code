@@ -12,6 +12,7 @@ const SPLIT_LAYOUT_MIN_HEIGHT = 600;
 
 const SPLIT_SIDEBAR_MIN_WIDTH = 280;
 const SPLIT_SIDEBAR_DEFAULT_MAX_WIDTH = 380;
+const SPLIT_DETAIL_MIN_WIDTH = 320;
 
 export const CHAT_CONTENT_MAX_WIDTH = 960;
 // Limit Android reading width for wide foldables and keyboard-open split views.
@@ -201,6 +202,33 @@ export function alignListPaneToHinge(input: {
     return layout;
   }
   return { ...layout, listPaneWidth, listPaneGap: hinge.width };
+}
+
+/** How narrow and wide the user may drag the sidebar; null where the window or its hinge decides. */
+export function listPaneWidthRange(input: {
+  readonly layout: Layout;
+  readonly viewportWidth: number;
+  readonly leadingWidth: number;
+}): { readonly min: number; readonly max: number } | null {
+  const { layout } = input;
+  if (layout.listPaneWidth === null || layout.listPaneGap !== undefined) return null;
+  const max = input.viewportWidth - input.leadingWidth - SPLIT_DETAIL_MIN_WIDTH;
+  return max > SPLIT_SIDEBAR_MIN_WIDTH ? { min: SPLIT_SIDEBAR_MIN_WIDTH, max } : null;
+}
+
+/** Gives the sidebar the width the user dragged it to, kept within `listPaneWidthRange`. */
+export function resizeListPane(input: {
+  readonly layout: Layout;
+  readonly viewportWidth: number;
+  readonly leadingWidth: number;
+  readonly width: number;
+}): Layout {
+  const range = listPaneWidthRange(input);
+  if (range === null || !Number.isFinite(input.width)) return input.layout;
+  return {
+    ...input.layout,
+    listPaneWidth: clamp(Math.round(input.width), range.min, range.max),
+  };
 }
 
 /**

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveLayout, deriveWorkspacePaneLayout, nativeInspectorColumnWidth } from "./layout";
+import {
+  deriveLayout,
+  deriveWorkspacePaneLayout,
+  nativeInspectorColumnWidth,
+  resizeListPane,
+} from "./layout";
 
 describe("native workspace sizing", () => {
   it.each([
@@ -96,4 +101,22 @@ describe("deriveWorkspacePaneLayout", () => {
       }
     },
   );
+});
+
+describe("resizing the sidebar", () => {
+  const unfolded = { viewportWidth: 750, leadingWidth: 0 };
+  const layout = deriveLayout({ width: 750, height: 832 });
+
+  it.each([
+    { width: 400, expected: 400 },
+    { width: 100, expected: 280 },
+    { width: 700, expected: 430 },
+  ])("keeps both panes usable: %j", ({ width, expected }) => {
+    expect(resizeListPane({ ...unfolded, layout, width }).listPaneWidth).toBe(expected);
+  });
+
+  it("leaves the split on a hinge", () => {
+    const hinged = { ...layout, listPaneWidth: 365, listPaneGap: 20 };
+    expect(resizeListPane({ ...unfolded, layout: hinged, width: 400 })).toBe(hinged);
+  });
 });
