@@ -537,7 +537,8 @@ function OpenCommandPaletteDialog(props: {
   const deferredQuery = useDeferredValue(query);
   const isActionsOnly = deferredQuery.startsWith(">");
   const [highlight] = useState(createPaletteHighlight);
-  const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
+  const setHighlightedItemValue = (value: string | null, byKeyboard = false) =>
+    highlight.setState({ value, byKeyboard });
   const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
   const resultListRef = useRef<LegendListRef | null>(null);
   // A pushed view drops the typed highlight until the user moves it again.
@@ -548,8 +549,8 @@ function OpenCommandPaletteDialog(props: {
     highlightClearedRef.current = true;
     setHighlightedItemValue(null);
   }
-  function highlightItem(value: string | null): void {
-    setHighlightedItemValue(value);
+  function highlightItem(value: string | null, byKeyboard = false): void {
+    setHighlightedItemValue(value, byKeyboard);
     if (value === "action:open-thread-pull-requests") preloadThreadPullRequestsPanel();
   }
   const clientSettings = useClientSettings(selectCommandPaletteClientSettings);
@@ -569,6 +570,9 @@ function OpenCommandPaletteDialog(props: {
   const { scratchEnvironmentId, scratchWorkspaceRootFor, startScratchThread } = useScratchProject();
   const startTriage = useStartTriage();
   const lookupRepository = useAtomQueryRunner(sourceControlEnvironment.repository, {
+    reportFailure: false,
+  });
+  const discoverSourceControl = useAtomQueryRunner(sourceControlEnvironment.discovery, {
     reportFailure: false,
   });
   const loadBrowsePath = useAtomQueryRunner(filesystemEnvironment.browse, {
@@ -2703,6 +2707,17 @@ function OpenCommandPaletteDialog(props: {
     !isCreatingNewProject &&
     canCreateProjectInEnvironment(browseEnvironment?.connection.phase);
 
+  /** Create can be pressed before the machine has said which hosts are signed in. */
+  const discoverNewProjectPublishTarget = async (environmentId: EnvironmentId) => {
+    const discovery = await discoverSourceControl({ environmentId, input: {} });
+    return discovery._tag === "Failure"
+      ? null
+      : getNewProjectPublishTarget(
+          getNewProjectPublishTargets(discovery.value, offeredProvidersFor(environmentId)),
+          newProjectPublishKind,
+        );
+  };
+
   async function submitNewProject(): Promise<void> {
     if (newProjectFlow === null || !canSubmitNewProject || newProjectSubmittingRef.current) {
       return;
@@ -2711,12 +2726,15 @@ function OpenCommandPaletteDialog(props: {
     using projectOpen = captureProjectOpen();
     newProjectSubmittingRef.current = true;
     setIsCreatingNewProject(true);
-    const created = await settlePromise(() =>
+    const created = await settlePromise(async () =>
       createNewProject(
         {
           environmentId: newProjectFlow.environmentId,
           name: newProjectName,
-          publishTo: newProjectPublishes ? newProjectPublishTarget : null,
+          publishTo: newProjectPublishes
+            ? (newProjectPublishTarget ??
+              (await discoverNewProjectPublishTarget(newProjectFlow.environmentId)))
+            : null,
           parentDirectory: newProjectParent,
         },
         (projectRef, project) => openSyncedProject(projectRef, project, projectOpen),
@@ -3233,9 +3251,10 @@ function OpenCommandPaletteDialog(props: {
           ? gt`Create & Add`
           : gt`Add`;
   const addShortcutLabel = hasHighlightedBrowseItem ? `${submitModifierLabel} Enter` : "Enter";
+  // A pointer resting on a row must not take Enter from Create.
   const hasHighlightedNewProjectItem = useStore(
     highlight,
-    ({ value }) => newProjectFlow !== null && value !== null,
+    ({ value, byKeyboard }) => newProjectFlow !== null && value !== null && byKeyboard,
   );
   const isPublishToggleHighlighted = useStore(
     highlight,
@@ -3794,7 +3813,14 @@ function OpenCommandPaletteDialog(props: {
       onItemHighlighted={(value, eventDetails) => {
         if (eventDetails.reason === "none" && highlightClearedRef.current) return;
         highlightClearedRef.current = false;
-        highlightItem(typeof value === "string" ? value : null);
+        const highlighted = highlight.getState();
+        highlightItem(
+          typeof value === "string" ? value : null,
+          eventDetails.reason === "keyboard" ||
+            (eventDetails.reason === "none" &&
+              highlighted.byKeyboard &&
+              highlighted.value === value),
+        );
         if (eventDetails.reason === "keyboard" || eventDetails.reason === "pointer") {
           markSearchInteracted();
         }
