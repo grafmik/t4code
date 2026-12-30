@@ -816,6 +816,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       case "launcher-section":
       case "launcher-notice":
       case "launcher-row":
+      case "launcher-new-project":
         return (
           <LauncherListRow
             item={item}

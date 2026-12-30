@@ -21,6 +21,7 @@ import {
   getCloneDirectoryPath,
   getCloneDirectoryName,
   getDefaultCloneUrl,
+  getNewProjectParent,
   getNewProjectPathPreview,
   getNewProjectPublishTarget,
   getNewProjectPublishTargets,
@@ -127,6 +128,7 @@ interface EnvironmentOption {
   readonly machine: EnvironmentMachineKind;
   readonly baseDirectory: string | null;
   readonly newProjectsRoot: string | null;
+  readonly newProjectParent: string | null;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
   readonly i18nConnectionError?: MarkedText;
@@ -493,6 +495,7 @@ function useEnvironmentOptions(
         machine: resolveEnvironmentMachineKind(config ?? null),
         baseDirectory: config?.settings.addProjectBaseDirectory ?? null,
         newProjectsRoot: config?.newProjectsRoot ?? null,
+        newProjectParent: getNewProjectParent(config),
         connectionState: runtime?.connectionState ?? "available",
         connectionError: runtime?.connectionError ?? null,
         ...(runtime?.i18nConnectionError === undefined
@@ -1245,7 +1248,10 @@ function FolderBrowser(props: {
   );
 }
 
-export function AddProjectNewScreen(props: { readonly environmentId?: string | string[] }) {
+export function AddProjectNewScreen(props: {
+  readonly environmentId?: string | string[];
+  readonly name?: string | string[];
+}) {
   const openNewTaskDraft = useOpenNewTaskDraft();
   const navigation = useNavigation();
   const environmentOptions = useEnvironmentOptions().filter(
@@ -1256,6 +1262,9 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   );
   const environment = resolveAddProjectEnvironment(environmentOptions, selectedEnvironmentId);
   const createNew = useAtomCommand(projectEnvironment.createNew, { reportFailure: false });
+  const discoverSourceControl = useAtomQueryRunner(sourceControlEnvironment.discovery, {
+    reportFailure: false,
+  });
   const checkPublishedAppAccess = useAtomCommand(sourceControlEnvironment.checkAppAccess, {
     reportFailure: false,
     reportDefect: false,
@@ -1275,8 +1284,9 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     discoveryState.data,
     environment?.offeredSourceControlProviders,
   );
-  const [name, setName] = useState("");
-  const [publishes, setPublishes] = useState(false);
+  const [initialName] = useState(() => stringParam(props.name)?.trim() ?? "");
+  const [name, setName] = useState(initialName);
+  const [publishes, setPublishes] = useState(initialName !== "");
   const [publishKind, setPublishKind] = useState<SourceControlProviderKind | null>(null);
   const publishTarget = getNewProjectPublishTarget(publishTargets, publishKind);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -1284,10 +1294,10 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
   const trimmedName = name.trim();
   const gt = useGT();
   const m = useMessages();
+  const newProjectParent = environment?.newProjectParent ?? null;
+  const newProjectsRoot = newProjectParent ?? environment?.newProjectsRoot ?? null;
   const pathPreview =
-    environment?.newProjectsRoot != null
-      ? getNewProjectPathPreview(environment.newProjectsRoot, trimmedName)
-      : null;
+    newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, trimmedName);
 
   const showMachines =
     environmentOptions.length > 1 || (environment === null && environmentOptions.length > 0);
@@ -1328,15 +1338,31 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
 
   // State lags a render behind, so a double tap could start a second create.
   const submittingRef = useRef(false);
+  /** Create can be pressed before the machine has said which hosts are signed in. */
+  const discoverPublishTarget = async (environmentId: EnvironmentId) => {
+    const discovery = await discoverSourceControl({ environmentId, input: {} });
+    return discovery._tag === "Failure"
+      ? null
+      : getNewProjectPublishTarget(
+          getNewProjectPublishTargets(discovery.value, environment?.offeredSourceControlProviders),
+          publishKind,
+        );
+  };
   const submit = async () => {
     if (!environment || trimmedName.length === 0 || submittingRef.current) return;
     const originRoute = getActiveRoute(navigation);
     submittingRef.current = true;
     setError(null);
     setIsSubmitting(true);
+    const repositoryTarget = publishes
+      ? (publishTarget ?? (await discoverPublishTarget(environment.environmentId)))
+      : null;
     const result = await createNew({
       environmentId: environment.environmentId,
-      input: { name: trimmedName },
+      input: {
+        name: trimmedName,
+        ...(newProjectParent === null ? {} : { parentDirectory: newProjectParent }),
+      },
     });
     if (AsyncResult.isFailure(result)) {
       submittingRef.current = false;
@@ -1348,19 +1374,21 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
     if (commitError !== undefined) {
       Dialog.alert(m(msg("Created without a first commit")), commitError);
     }
-    if (publishes && publishTarget !== null) {
+    if (repositoryTarget !== null) {
       void publishRepository({
         environmentId: environment.environmentId,
         input: {
           cwd: workspaceRoot,
-          provider: publishTarget.definition.kind,
-          repository: getNewProjectRepository(publishTarget, workspaceRoot),
+          provider: repositoryTarget.definition.kind,
+          repository: getNewProjectRepository(repositoryTarget, workspaceRoot),
           visibility: "private",
         },
       }).then((publishResult) => {
         if (AsyncResult.isFailure(publishResult)) {
           Dialog.alert(
-            m(msg`Could not create the ${{ provider: publishTarget.definition.label }} repository`),
+            m(
+              msg`Could not create the ${{ provider: repositoryTarget.definition.label }} repository`,
+            ),
             errorMessage(Cause.squash(publishResult.cause), m),
           );
         } else {
@@ -1411,7 +1439,7 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
             value={name}
             onChangeText={setName}
             autoCorrect={false}
-            autoFocus
+            autoFocus={initialName === ""}
             placeholder={gt`Project name`}
             returnKeyType="done"
             onSubmitEditing={() => void submit()}
@@ -1423,8 +1451,8 @@ export function AddProjectNewScreen(props: { readonly environmentId?: string | s
                   ? gt`Creates ${{ path: pathPreview }} on ${{ environment: environment.label }}`
                   : gt`Creates ${{ path: pathPreview }}`
                 : showMachines
-                  ? gt`Goes in ${{ path: environment.newProjectsRoot }} on ${{ environment: environment.label }}`
-                  : gt`Goes in ${{ path: environment.newProjectsRoot }}`}
+                  ? gt`Goes in ${{ path: newProjectsRoot }} on ${{ environment: environment.label }}`
+                  : gt`Goes in ${{ path: newProjectsRoot }}`}
             </Text>
           ) : null}
           {machineRows}

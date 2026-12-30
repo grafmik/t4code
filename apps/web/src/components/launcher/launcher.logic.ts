@@ -1,5 +1,5 @@
+import { resolveNewProjectName } from "@t3tools/client-runtime/state/launcher-list";
 import type { ProjectCatalogView } from "@t3tools/client-runtime/state/project-catalog";
-import { newProjectFolderName } from "@t3tools/shared/path";
 
 import type { CommandPaletteActionItem, CommandPaletteGroup } from "../CommandPalette.logic";
 
@@ -62,12 +62,10 @@ export function resolveLauncherQuery(
   if (text.length === 0 || text.startsWith(">")) return null;
   const target = catalog.resolveRepository(text);
   if (target !== null) return { kind: "repository", target };
-  // A path or half of `owner/name` is not a name.
-  if (/[/\\]/.test(text)) return null;
-  const folderName = newProjectFolderName(text);
   // A project's first two terms are its shown name and its title, either of which can be the folder's.
-  const isTaken = launchItems.some(({ searchTerms }) =>
-    searchTerms.slice(0, 2).some((name) => newProjectFolderName(name) === folderName),
+  const name = resolveNewProjectName(
+    text,
+    launchItems.flatMap(({ searchTerms }) => searchTerms.slice(0, 2)),
   );
-  return isTaken ? null : { kind: "new-project", name: text };
+  return name === null ? null : { kind: "new-project", name };
 }

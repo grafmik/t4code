@@ -143,6 +143,7 @@ export function useSidebarLauncher(input: {
               ? null
               : formatEnvironmentQueryError(repositoriesFailure, messages),
           searchQuery: input.searchQuery,
+          newProject: null,
         });
 
   const open = useStableCallback(async ({ key, target }: LauncherRowItem) => {

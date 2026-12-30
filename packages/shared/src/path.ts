@@ -139,6 +139,9 @@ export function foldSearchText(text: string): string {
   return foldLatinLowercase(text).replace(/ς/g, "σ");
 }
 
+/** Where projects go on a machine whose "Add project starts in" setting is empty. */
+export const DEFAULT_PROJECTS_ROOT = "~/git";
+
 export function newProjectFolderName(name: string): string {
   const slug = foldLatinDiacritics(name)
     .toLowerCase()

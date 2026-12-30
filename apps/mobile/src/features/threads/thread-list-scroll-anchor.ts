@@ -6,7 +6,12 @@ type ScrollAnchorItem =
   | ThreadListRowItem
   | ThreadListShelfSpacerItem
   | {
-      readonly type: "list-show-more" | "launcher-section" | "launcher-notice" | "launcher-row";
+      readonly type:
+        | "list-show-more"
+        | "launcher-section"
+        | "launcher-notice"
+        | "launcher-row"
+        | "launcher-new-project";
       readonly key: string;
     };
 

@@ -1,7 +1,8 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import { foldLatinDiacritics } from "@t3tools/shared/path";
+import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
 
+import { getNewProjectPathPreview } from "../operations/projects.ts";
 import type { CatalogClone, ProjectCatalogView } from "./projectCatalog.ts";
 
 export type LauncherTarget =
@@ -21,10 +22,20 @@ export interface LauncherRowItem {
   readonly target: LauncherTarget;
 }
 
+/** The project a search names when nothing on the machine or the account has that name. */
+export interface LauncherNewProjectItem {
+  readonly type: "launcher-new-project";
+  readonly key: "launcher-new-project";
+  readonly environmentId: EnvironmentId;
+  readonly name: string;
+  readonly detail: string;
+}
+
 export type LauncherListItem =
   | { readonly type: "launcher-section"; readonly key: "launcher-section" }
   | { readonly type: "launcher-notice"; readonly key: "launcher-notice"; readonly detail: string }
-  | LauncherRowItem;
+  | LauncherRowItem
+  | LauncherNewProjectItem;
 
 export function isLauncherListItem(item: { readonly type: string }): item is LauncherListItem {
   return item.type.startsWith("launcher-");
@@ -38,6 +49,13 @@ export function launcherListItemsAreEqual(left: LauncherListItem, right: Launche
       left.detail === right.detail &&
       left.mention === right.mention &&
       left.target.kind === right.target.kind
+    );
+  }
+  if (left.type === "launcher-new-project" && right.type === "launcher-new-project") {
+    return (
+      left.environmentId === right.environmentId &&
+      left.name === right.name &&
+      left.detail === right.detail
     );
   }
   return left.type !== "launcher-notice" || left.detail === (right as typeof left).detail;
@@ -63,6 +81,18 @@ export function pickLauncherEnvironment(input: {
 }
 
 const fold = (text: string) => foldLatinDiacritics(text).toLowerCase();
+const abbreviateHome = (path: string) => path.replace(/^\/(?:Users|home)\/[^/]+/, "~");
+
+/** The name typed text gives a new project; null for a path, half of `owner/name` or a taken name. */
+export function resolveNewProjectName(
+  query: string,
+  takenNames: ReadonlyArray<string>,
+): string | null {
+  const name = query.trim();
+  if (name === "" || /[/\\]/.test(name)) return null;
+  const folderName = newProjectFolderName(name);
+  return takenNames.some((taken) => newProjectFolderName(taken) === folderName) ? null : name;
+}
 
 /** The account's repositories, and in a search the other folders too, as rows to start a thread in. */
 export function buildLauncherItems(input: {
@@ -72,6 +102,11 @@ export function buildLauncherItems(input: {
   readonly mentionOf: (folderPath: string) => string | null;
   readonly repositoriesError: string | null;
   readonly searchQuery: string;
+  /** Where a searched name could become a project; null offers none. */
+  readonly newProject: {
+    readonly parentDirectory: string;
+    readonly projectTitles: ReadonlyArray<string>;
+  } | null;
 }): ReadonlyArray<LauncherListItem> {
   const query = fold(input.searchQuery.trim());
   const { environmentId } = input;
@@ -101,7 +136,7 @@ export function buildLauncherItems(input: {
             environmentId,
             title: name,
             mention: input.mentionOf(path),
-            detail: path.replace(/^\/(?:Users|home)\/[^/]+/, "~"),
+            detail: abbreviateHome(path),
             provider: null,
             target: { kind: "folder", path },
           }));
@@ -110,7 +145,26 @@ export function buildLauncherItems(input: {
     input.repositoriesError === null
       ? []
       : [{ type: "launcher-notice", key: "launcher-notice", detail: input.repositoriesError }];
-  return rows.length + notice.length === 0
-    ? []
-    : [{ type: "launcher-section", key: "launcher-section" }, ...rows, ...notice];
+  const listed: ReadonlyArray<LauncherListItem> =
+    rows.length + notice.length === 0
+      ? []
+      : [{ type: "launcher-section", key: "launcher-section" }, ...rows, ...notice];
+  if (input.newProject === null) return listed;
+  const { parentDirectory, projectTitles } = input.newProject;
+  const name = resolveNewProjectName(input.searchQuery, [
+    ...projectTitles,
+    ...input.folders.map((folder) => folder.name),
+    ...repositories.map(({ title }) => title),
+  ]);
+  if (name === null) return listed;
+  return [
+    ...listed,
+    {
+      type: "launcher-new-project",
+      key: "launcher-new-project",
+      environmentId,
+      name,
+      detail: abbreviateHome(getNewProjectPathPreview(parentDirectory, name)),
+    },
+  ];
 }

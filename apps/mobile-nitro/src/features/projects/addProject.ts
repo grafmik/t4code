@@ -3,6 +3,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   canCreateProjectInEnvironment,
   findExistingAddProject,
+  getNewProjectParent,
   type OfferedSourceControlProviders,
 } from "@t3tools/client-runtime/operations/projects";
 import { appSignInTargetForRemote } from "@t3tools/client-runtime/source-control-clients";
@@ -43,6 +44,7 @@ export interface AddProjectEnvironment {
   readonly platform: string;
   readonly baseDirectory: string | null;
   readonly newProjectsRoot: string | null;
+  readonly newProjectParent: string | null;
   readonly connectionState: EnvironmentConnectionPhase;
   /** Why it cannot take a project now; null while connected. */
   readonly status: string | null;
@@ -76,6 +78,7 @@ export const addProjectEnvironmentsAtom = Atom.make((get) => {
           platform: platformFromOs(config?.environment.platform.os),
           baseDirectory: config?.settings.addProjectBaseDirectory ?? null,
           newProjectsRoot: config?.newProjectsRoot ?? null,
+          newProjectParent: getNewProjectParent(config),
           connectionState: environment.connectionState,
           status: canCreateProjectInEnvironment(environment.connectionState)
             ? null

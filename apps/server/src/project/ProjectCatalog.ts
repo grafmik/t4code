@@ -6,6 +6,7 @@ import type {
 import { SourceControlRepositoryError } from "@t3tools/contracts/sourceControl";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { DEFAULT_PROJECTS_ROOT } from "@t3tools/shared/path";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,7 +19,6 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 
-const DEFAULT_OWN_ROOT = "~/git";
 const EXTERNAL_ROOT = "~/app";
 const FOLDER_CONCURRENCY = 16;
 const GITHUB = sourceControlDefinitions.get("github");
@@ -85,7 +85,7 @@ const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => ""),
     );
     const resolveRoot = (root: string) => path.resolve(expandHomePath(root, home));
-    const ownRoot = resolveRoot(configured || DEFAULT_OWN_ROOT);
+    const ownRoot = resolveRoot(configured || DEFAULT_PROJECTS_ROOT);
     const externalRoot = resolveRoot(EXTERNAL_ROOT);
     const listed = yield* Effect.forEach([...new Set([ownRoot, externalRoot])], readRoot);
     return {

@@ -5,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/folder-removal";
 import type {
   LauncherListItem,
+  LauncherNewProjectItem,
   LauncherRowItem,
 } from "@t3tools/client-runtime/state/launcher-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -205,6 +206,74 @@ function LauncherRow(props: {
   );
 }
 
+function LauncherNewProjectRow(props: {
+  readonly item: LauncherNewProjectItem;
+  readonly pane: Pane;
+  readonly disabled: boolean;
+  readonly onPress: (item: LauncherNewProjectItem) => void;
+}) {
+  const { item } = props;
+  const gt = useGT();
+  const metrics = useThreadRowMetrics();
+  const sidebarPane = props.pane === "sidebar";
+  const title = gt`New project “${{ name: item.name }}”...`;
+  const content = (
+    <View className="flex-row items-start gap-2">
+      <View
+        className="items-center justify-center"
+        style={{ width: metrics.projectIconSize, height: metrics.titleLineHeight }}
+      >
+        <SymbolView
+          name="folder.badge.plus"
+          size={metrics.projectIconSize * 0.85}
+          tintColorClassName="accent-primary"
+          type="monochrome"
+        />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text
+          className={cn(
+            "text-base font-t3-medium",
+            sidebarPane ? "text-drawer-foreground" : "text-foreground",
+          )}
+          numberOfLines={1}
+          onTextLayout={metrics.onTitleTextLayout}
+        >
+          {title}
+        </Text>
+        <Text
+          className={cn(
+            "mt-1 text-xs",
+            sidebarPane ? "text-drawer-foreground-muted" : "text-foreground-tertiary",
+          )}
+          numberOfLines={1}
+        >
+          {item.detail}
+        </Text>
+      </View>
+    </View>
+  );
+  return (
+    <View style={THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE}>
+      <RowPressable
+        accessibilityLabel={title}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: props.disabled }}
+        disabled={props.disabled}
+        interactionClassName={sidebarPane ? "bg-thread-hover" : "bg-row-hover"}
+        onPress={() => props.onPress(item)}
+        style={sidebarPane ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
+      >
+        {sidebarPane ? (
+          content
+        ) : (
+          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
+        )}
+      </RowPressable>
+    </View>
+  );
+}
+
 /** Any launcher item of a thread list, for the folded and the unfolded layout alike. */
 export function LauncherListRow(props: {
   readonly item: LauncherListItem;
@@ -212,6 +281,7 @@ export function LauncherListRow(props: {
   readonly launcher: {
     readonly open: (item: LauncherRowItem) => void;
     readonly openingKey: string | null;
+    readonly nameProject: (item: LauncherNewProjectItem) => void;
     readonly remove: ((item: LauncherRowItem, everywhere: boolean) => void) | null;
   };
   readonly environmentLabelsById: ReadonlyMap<EnvironmentId, string>;
@@ -223,6 +293,15 @@ export function LauncherListRow(props: {
       return <LauncherSectionRow pane={pane} />;
     case "launcher-notice":
       return <LauncherNoticeRow detail={item.detail} pane={pane} />;
+    case "launcher-new-project":
+      return (
+        <LauncherNewProjectRow
+          item={item}
+          pane={pane}
+          disabled={launcher.openingKey !== null}
+          onPress={launcher.nameProject}
+        />
+      );
     case "launcher-row":
       return (
         <LauncherRow

@@ -33,6 +33,7 @@
   "a6573c7a2840fd4a": "Checking what has not been pushed…",
   "41cf6bc34989dd91": "Your GitHub repositories could not be listed",
   "84ec3a4f442055df": ["New thread in ", ["name"]],
+  "0a58b686faa39271": ["New project “", ["name"], "”..."],
   "50b334d6f70f8d11": "Raw audio",
   "e5b62c3f63ffccc9": "Attach a recording instead of transcribing it when the model supports audio.",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",

@@ -3,6 +3,7 @@ import { projectWorkMention } from "@t3tools/client-runtime/state/folder-removal
 import {
   buildLauncherItems,
   type LauncherListItem,
+  type LauncherNewProjectItem,
   type LauncherRowItem,
   pickLauncherEnvironment,
 } from "@t3tools/client-runtime/state/launcher-list";
@@ -88,9 +89,10 @@ export function useLauncherList(input: {
   const repositories = useEnvironmentQuery(
     environmentId === null ? null : projectCatalog.repositories({ environmentId, input: {} }),
   );
-  const canReportWork =
-    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig
-      ?.environment.capabilities.projectRemoval === true;
+  const serverConfig = environments.find(
+    (environment) => environment.environmentId === environmentId,
+  )?.serverConfig;
+  const canReportWork = serverConfig?.environment.capabilities.projectRemoval === true;
   const removalEnvironmentId = canReportWork ? environmentId : null;
   const work = useEnvironmentQuery(
     removalEnvironmentId === null
@@ -126,6 +128,17 @@ export function useLauncherList(input: {
           folders: folders.data.folders,
           repositoriesError: repositories.error,
           searchQuery: input.searchQuery,
+          newProject:
+            // Until the account's repositories are known, the name may be one of theirs.
+            serverConfig?.newProjectsRoot == null ||
+            (repositories.data === null && repositories.error === null)
+              ? null
+              : {
+                  parentDirectory: folders.data.ownRoot,
+                  projectTitles: projects
+                    .filter((project) => project.environmentId === environmentId)
+                    .map(({ title }) => title),
+                },
         });
 
   const succeeded = (title: string, result: AtomCommandResult<unknown, unknown>) => {
@@ -224,5 +237,10 @@ export function useLauncherList(input: {
     });
   };
 
-  return { items, open, openingKey, remove: canRemove ? remove : null };
+  const nameProject = (item: LauncherNewProjectItem) => {
+    Keyboard.dismiss();
+    navigation.navigate("AddProjectNew", { environmentId: item.environmentId, name: item.name });
+  };
+
+  return { items, open, openingKey, nameProject, remove: canRemove ? remove : null };
 }

@@ -16,6 +16,7 @@ import {
   withoutScpQuery,
 } from "@t3tools/shared/cloneUrl";
 import {
+  DEFAULT_PROJECTS_ROOT,
   isAbsolutePath,
   isExplicitRelativePath,
   isHostPath,
@@ -383,6 +384,15 @@ export function getCloneDestinationPath(
   }
   const base = ensureBrowseDirectoryPath(directoryPath);
   return `${base}${base.endsWith("\\") ? name.replaceAll("/", "\\") : name}`;
+}
+
+/** Where to ask a machine to put a new project; null when it only knows its own folder. */
+export function getNewProjectParent(
+  config: Pick<ServerConfig, "environment" | "settings"> | null | undefined,
+): string | null {
+  return config?.environment.capabilities.projectCatalog === true
+    ? config.settings.addProjectBaseDirectory.trim() || DEFAULT_PROJECTS_ROOT
+    : null;
 }
 
 export function getNewProjectPathPreview(newProjectsRoot: string, name: string): string {

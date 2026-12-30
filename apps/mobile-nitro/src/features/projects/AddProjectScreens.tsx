@@ -937,10 +937,10 @@ export function AddProjectNewScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trimmed = name.trim();
+  const newProjectParent = environment?.newProjectParent ?? null;
+  const newProjectsRoot = newProjectParent ?? environment?.newProjectsRoot ?? null;
   const pathPreview =
-    environment?.newProjectsRoot != null
-      ? getNewProjectPathPreview(environment.newProjectsRoot, trimmed)
-      : null;
+    newProjectsRoot === null ? null : getNewProjectPathPreview(newProjectsRoot, trimmed);
   const showMachines = environments.length > 1 || (environment === null && environments.length > 0);
   // State lags a render behind, so a double tap could start a second create.
   const submittingRef = useRef(false);
@@ -954,7 +954,13 @@ export function AddProjectNewScreen() {
     const result = await runAtomCommand(
       appAtomRegistry,
       projectEnvironment.createNew,
-      { environmentId: environment.environmentId, input: { name: trimmed } },
+      {
+        environmentId: environment.environmentId,
+        input: {
+          name: trimmed,
+          ...(newProjectParent === null ? {} : { parentDirectory: newProjectParent }),
+        },
+      },
       { reportFailure: false },
     );
     if (result._tag === "Failure") {
@@ -1042,9 +1048,9 @@ export function AddProjectNewScreen() {
                     : m(msg`Creates ${{ path: pathPreview }}`)
                   : showMachines
                     ? m(
-                        msg`Goes in ${{ path: environment.newProjectsRoot }} on ${{ environment: environment.label }}`,
+                        msg`Goes in ${{ path: newProjectsRoot }} on ${{ environment: environment.label }}`,
                       )
-                    : m(msg`Goes in ${{ path: environment.newProjectsRoot }}`)}
+                    : m(msg`Goes in ${{ path: newProjectsRoot }}`)}
               </Text>
             )}
           </View>
