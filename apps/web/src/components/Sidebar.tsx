@@ -320,6 +320,7 @@ import {
   SidebarDragBoundary,
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
+  SidebarWorkingEnd,
 } from "./sidebar/SidebarListMarkers";
 
 declare module "@tanstack/react-router" {
@@ -381,6 +382,14 @@ export const sidebarProviderEntriesAtom = Atom.make((get) => {
 
 // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
 const MemoSortableThreadRow = memo(SortableThreadRow);
+
+/** Working rows list first and never sort, so the drag logic starts at Pinned. */
+function sortableSidebarItems(items: readonly SidebarListItem[]): readonly SidebarListItem[] {
+  const start = items.findIndex(
+    (item) => item.kind === "marker" && item.marker === "pinned-header",
+  );
+  return start > 0 ? items.slice(start) : items;
+}
 
 // Rows call the strategy only while dragging, so between drags one fixed strategy keeps them still.
 const IDLE_SORTING_STRATEGY = () => null;
@@ -590,7 +599,7 @@ function useSidebarThreads(input: {
   );
   const [workingShelfExpanded, setWorkingShelfExpanded] = useLocalStorage(
     WORKING_SHELF_EXPANDED_KEY,
-    false,
+    true,
     Schema.Boolean,
   );
   // Shared with the old per-project sidebar, so folders keep their open state.
@@ -684,11 +693,11 @@ function useSidebarThreads(input: {
           };
         });
   const orderedThreads = [
+    ...visibleWorkingThreads,
     ...pinnedThreads,
     ...(projectFolders === null
       ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
-    ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
   ];
@@ -2525,7 +2534,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     dragCarriedRef.current = carried;
     const firstShelf = list?.querySelector(
-      '[data-testid="sidebar-working-header"], [data-testid="sidebar-snoozed-header"], [data-testid="sidebar-settled-header"]',
+      '[data-testid="sidebar-snoozed-header"], [data-testid="sidebar-settled-header"]',
     );
     const scale = labelHeight / SIDEBAR_DRAG_LABEL_HEIGHT;
     // Match the sorting strategy's measured card height and fallback when the list has only slim rows.
@@ -2635,17 +2644,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ) {
       return [];
     }
-    const items: SidebarListItem[] = [{ kind: "marker", marker: "pinned-header" }];
+    const items: SidebarListItem[] = [];
+    if (workingThreads.length > 0) {
+      items.push({ kind: "marker", marker: "working-header" });
+      items.push(...rowsOf(visibleWorkingThreads, "working"));
+    }
+    items.push({ kind: "marker", marker: "pinned-header" });
     const pinnedRows = rowsOf(pinnedThreads, "pinned");
     items.push(...pinnedRows);
     items.push({ kind: "marker", marker: "pinned-divider" });
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
-    if (workingThreads.length > 0) {
-      items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(visibleWorkingThreads, "working"));
-    }
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
@@ -2674,11 +2684,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [sidebarListItemsState, setSidebarListItems] = useState(sidebarListItemsFresh);
   const [sidebarListItemsKeyState, setSidebarListItemsKeyState] = useState(sidebarListItemsKey);
   let sidebarListItems = sidebarListItemsState;
+  const [sortableListItemsState, setSortableListItems] = useState(() =>
+    sortableSidebarItems(sidebarListItemsFresh),
+  );
+  let sortableListItems = sortableListItemsState;
   if (sidebarListItemsKeyState !== sidebarListItemsKey) {
     setSidebarListItemsKeyState(sidebarListItemsKey);
     setSidebarListItems(sidebarListItemsFresh);
     // Update the local list too; threadByKey already omits rows moved into collapsed shelves.
     sidebarListItems = sidebarListItemsFresh;
+    sortableListItems = sortableSidebarItems(sidebarListItemsFresh);
+    setSortableListItems(sortableListItems);
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancels the dnd-kit drag sensor when the dragged row leaves the list
   useEffect(() => {
@@ -2720,7 +2736,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   }, [listMotionPass, shelfLayoutKey]);
   const handleThreadDragOver = (event: DragOverEvent) => {
     const target = event.over
-      ? resolveSidebarDropTarget(sidebarListItems, String(event.active.id), String(event.over.id))
+      ? resolveSidebarDropTarget(sortableListItems, String(event.active.id), String(event.over.id))
       : null;
     const targetSection = target?.section ?? null;
     const targetGroup = target?.group ?? null;
@@ -2757,7 +2773,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const dragActivationY = dragState?.activationY;
   // What dropping the dragged row on `overId` does. Null when the drop changes nothing.
   const planDrop = (activeKey: string, overId: string) => {
-    const target = resolveSidebarDropTarget(sidebarListItems, activeKey, overId);
+    const target = resolveSidebarDropTarget(sortableListItems, activeKey, overId);
     if (target === null) return null;
     const outline = groupOutlines.get(activeKey);
     if (outline) {
@@ -2848,7 +2864,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     draggedKey === undefined
       ? createSidebarCollisionDetection(() => true)
       : createSidebarCollisionDetection((id) => planDrop(draggedKey, id) !== null, {
-          items: sidebarListItems,
+          items: sortableListItems,
           activationY: dragActivationY ?? null,
         });
   const handleThreadDragEnd = (event: DragEndEvent) => {
@@ -4111,7 +4127,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               onDragEnd={handleThreadDragEnd}
             >
               <SidebarSortableContext
-                items={sidebarListItems}
+                items={sortableListItems}
                 dragging={dragState !== null}
                 enabled={!isContextDrag}
                 settledOrder={draggedSettledOrder}
@@ -4445,6 +4461,23 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       }
                       switch (item.marker) {
                         case "pinned-header":
+                          if (
+                            workingThreads.length > 0 &&
+                            pinnedThreads.length + activeThreads.length > 0
+                          ) {
+                            items.push(
+                              <SidebarWorkingEnd
+                                key="working-end"
+                                label={
+                                  pinnedThreads.length > 0
+                                    ? gt({ context: "sidebar section" })`Pinned`
+                                    : gt({ context: "sidebar section" })`Active`
+                                }
+                                // A drag names the sections itself.
+                                hidden={from !== null}
+                              />,
+                            );
+                          }
                           items.push(
                             <SidebarDragBoundary
                               key="pinned-header"
@@ -4489,7 +4522,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="working-shelf-header"
                               marker="working-header"
-                              className="mt-auto"
                               label={gt({ context: "sidebar section" })`Working`}
                               count={workingThreads.length}
                               toggle={{
@@ -4504,7 +4536,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="snoozed-shelf-header"
                               marker="snoozed-header"
-                              className={cn(workingThreads.length === 0 && "mt-auto")}
+                              className="mt-auto"
                               label={gt({ context: "sidebar section" })`Snoozed`}
                               count={snoozedThreads.length}
                               toggle={{
@@ -4519,9 +4551,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             <SidebarSectionHeader
                               key="settled-shelf-header"
                               marker="settled-header"
-                              className={cn(
-                                workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
-                              )}
+                              className={cn(snoozedThreads.length === 0 && "mt-auto")}
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}

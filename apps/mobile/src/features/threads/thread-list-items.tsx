@@ -480,6 +480,20 @@ export const ThreadListSectionDivider = memo(function ThreadListSectionDivider(p
   return <ThreadListSection {...props} />;
 });
 
+const SECTION_DIVIDER_LABEL = {
+  pinned: msg({ context: "thread list section" })`Pinned`,
+  active: msg({ context: "thread list section" })`Active`,
+};
+
+/** Ends the Working section at the top of the list. */
+export const ThreadListWorkingEndDivider = memo(function ThreadListWorkingEndDivider(props: {
+  readonly section: keyof typeof SECTION_DIVIDER_LABEL;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const m = useMessages();
+  return <ThreadListSection label={m(SECTION_DIVIDER_LABEL[props.section])} pane={props.pane} />;
+});
+
 type ThreadListShelfHeaderProps = {
   readonly count: number;
   readonly disabled?: boolean;

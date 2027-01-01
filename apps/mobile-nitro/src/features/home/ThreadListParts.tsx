@@ -93,6 +93,46 @@ export function ShelfHeader(props: {
   );
 }
 
+const SECTION_DIVIDER_LABELS = {
+  pinned: msg({ context: "thread list section" })`Pinned`,
+  active: msg({ context: "thread list section" })`Active`,
+} as const;
+
+/** apps/mobile's ThreadListWorkingEndDivider: ends the Working section at the top of the list. */
+export function WorkingEndDivider(props: {
+  readonly section: keyof typeof SECTION_DIVIDER_LABELS;
+  readonly sidebarPane: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const inset = props.sidebarPane ? SIDEBAR_EDGE_INSET : 20;
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        marginTop: 8,
+        marginBottom: 2,
+        paddingLeft: inset,
+        paddingRight: inset,
+      }}
+    >
+      <Text
+        fontSize={13}
+        fontWeight="medium"
+        color={props.sidebarPane ? theme.drawerForegroundMuted : theme.tertiary}
+      >
+        {m(SECTION_DIVIDER_LABELS[props.section])}
+      </Text>
+      <View
+        layout={{ flex: 1, height: 1 }}
+        style={{ background: props.sidebarPane ? theme.drawerBorder : theme.border }}
+      />
+    </View>
+  );
+}
+
 const FOLDER_DOT_COLOR: Record<ProjectFolderDot, (theme: Theme) => string> = {
   attention: (theme) => theme.warningForeground,
   failed: (theme) => theme.danger,

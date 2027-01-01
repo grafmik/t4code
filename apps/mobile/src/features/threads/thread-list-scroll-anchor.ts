@@ -22,7 +22,7 @@ interface AnchorSnapshot<ItemT extends ScrollAnchorItem> {
   readonly projectKey: string | null;
 }
 
-/** `next` only adds unpinned active rows to `prev`, above any shelf, and keeps the rest as is. */
+/** `next` only adds unpinned working or active rows to `prev`, above Snoozed and Settled, and keeps the rest as is. */
 export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
   prev: ReadonlyArray<ItemT>,
   next: ReadonlyArray<ItemT>,
@@ -69,12 +69,17 @@ export function isSimpleActiveInsertion<ItemT extends ScrollAnchorItem>(
         item.type !== "list-thread" &&
         item.type !== "list-group" &&
         item.type !== "list-pending" &&
+        item.type !== "list-working-shelf" &&
+        item.type !== "list-section-divider" &&
         item.type !== "list-project-folder" &&
         item.type !== "list-project-folder-more"
       ) {
         seenShelf = true;
       }
       i++;
+    } else if (item.type === "list-working-shelf" || item.type === "list-section-divider") {
+      // The first thread to start brings the Working heading and its divider with it.
+      continue;
     } else if (
       seenShelf ||
       item.type !== "list-thread" ||

@@ -192,6 +192,7 @@ import {
   ShelfHeader,
   ShowMoreRow,
   ThreadGroupHeader,
+  WorkingEndDivider,
 } from "./ThreadListParts.tsx";
 import {
   rememberActiveThreadSearch,
@@ -255,6 +256,7 @@ type Rows = {
     readonly onToggle: () => void;
     readonly sidebarPane: boolean;
   };
+  sectionDivider: { readonly section: "pinned" | "active"; readonly sidebarPane: boolean };
   showMore: {
     readonly hiddenCount: number;
     readonly state: "loading" | "failed" | undefined;
@@ -304,6 +306,7 @@ const chatRenderers: ListRenderers<Rows> = {
       sidebarPane={item.data.sidebarPane}
     />
   ),
+  sectionDivider: ({ item }) => <WorkingEndDivider {...item.data} />,
   showMore: ({ item }) => (
     <ShowMoreRow
       hiddenCount={item.data.hiddenCount}
@@ -373,6 +376,7 @@ function measureChatRows(
     projectFolder: measured("projectFolder"),
     projectFolderMore: measured("projectFolderMore"),
     shelf: measured("shelf"),
+    sectionDivider: measured("sectionDivider"),
     showMore: measured("showMore"),
   };
   function subscribe() {
@@ -438,6 +442,8 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.count === right.data.count &&
     left.data.expanded === right.data.expanded &&
     left.data.sidebarPane === right.data.sidebarPane,
+  sectionDivider: (left, right) =>
+    left.data.section === right.data.section && left.data.sidebarPane === right.data.sidebarPane,
   showMore: (left, right) =>
     left.data.hiddenCount === right.data.hiddenCount &&
     left.data.state === right.data.state &&
@@ -1080,6 +1086,7 @@ function ChatsContent() {
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+        workingShelfEndIndex: layout.workingShelfEndIndex,
         snoozedCount: layout.snoozedCount,
         snoozedShelfExpanded,
         snoozedShelfHeaderIndex: layout.snoozedShelfHeaderIndex,
@@ -1439,7 +1446,7 @@ function ChatsContent() {
   // avoiding re-renders at cold launch and on every navigation-bar collapse frame while scrolling.
   const mightFitShelves =
     items.length * SHELF_MIN_HEIGHT < height &&
-    (layout.workingCount > 0 || layout.snoozedCount > 0 || layout.settledCount > 0);
+    (layout.snoozedCount > 0 || layout.settledCount > 0);
   const topInset = useSafeArea(
     ...(Platform.OS === "ios" && mightFitShelves ? ["top" as const] : []),
   ).top;
@@ -1604,6 +1611,12 @@ function ChatsContent() {
             onPress: () => toggleProjectFolderShowAll(entry.folderKey),
           },
         });
+      } else if (entry.type === "list-section-divider") {
+        listRows.push({
+          type: "sectionDivider",
+          key: entry.key,
+          data: { section: entry.section, sidebarPane: inSidebar },
+        });
       } else {
         const kind: ShelfKind =
           entry.type === "list-working-shelf"
@@ -1644,7 +1657,10 @@ function ChatsContent() {
     }
     const next: ListItem<Rows>[] = [...chips, ...listRows];
     if (gap > 0) {
-      const firstShelf = next.findIndex((row) => row.type === "shelf");
+      // Snoozed and Settled sit at the bottom of a short list; Working stays at the top.
+      const firstShelf = next.findIndex(
+        (row) => row.type === "shelf" && row.data.kind !== "working",
+      );
       if (firstShelf >= 0) {
         next.splice(firstShelf, 0, { type: "shelfGap", key: "shelf-gap", height: gap, data: null });
       }

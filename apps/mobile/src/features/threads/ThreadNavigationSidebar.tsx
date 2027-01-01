@@ -104,6 +104,7 @@ import {
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
   ThreadListSnoozedShelfHeader,
+  ThreadListWorkingEndDivider,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
@@ -793,6 +794,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             pane="sidebar"
           />
         );
+      case "list-section-divider":
+        return <ThreadListWorkingEndDivider section={item.section} pane="sidebar" />;
       case "list-snoozed-shelf":
         return (
           <ThreadListSnoozedShelfHeader

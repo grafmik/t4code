@@ -110,6 +110,19 @@ export function SidebarDragBoundary(props: {
   );
 }
 
+/** Ends the Working section at the top of the list. Hidden, it keeps its place. */
+export function SidebarWorkingEnd(props: { label: string; hidden: boolean }) {
+  return (
+    <li
+      data-thread-selection-safe
+      data-testid="sidebar-working-end"
+      className={cn("pointer-events-none mx-0.5 h-8 list-none", props.hidden && "invisible")}
+    >
+      <CollapsibleSectionHeader>{props.label}</CollapsibleSectionHeader>
+    </li>
+  );
+}
+
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
