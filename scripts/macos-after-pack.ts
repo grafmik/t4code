@@ -1,9 +1,12 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeModule from "node:module";
+import * as NodeURL from "node:url";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 interface AfterPackContext {
   readonly appOutDir: string;
@@ -64,8 +67,56 @@ const pinUnpackedAssetTimes = Effect.fn("pinUnpackedAssetTimes")(function* (
   }
 });
 
+class DockRelayError extends Schema.TaggedError<DockRelayError>()("DockRelayError", {
+  exitCode: Schema.Number,
+}) {
+  override get message() {
+    return `Building the Dock tile plug-in failed (clang exit code ${this.exitCode})`;
+  }
+}
+
+// NSDockTilePlugIn in the app's Info.plist names this bundle. Signing comes after this hook and covers it.
+const addDockRelay = Effect.fn("addDockRelay")(function* (context: AfterPackContext) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const source = NodeURL.fileURLToPath(new URL("../native/dock-relay", import.meta.url));
+  const contents = path.join(
+    context.appOutDir,
+    `${context.packager.appInfo.productFilename}.app`,
+    "Contents/PlugIns/DockRelay.docktileplugin/Contents",
+  );
+  yield* fs.makeDirectory(path.join(contents, "MacOS"), { recursive: true });
+  yield* fs.copyFile(path.join(source, "Info.plist"), path.join(contents, "Info.plist"));
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const exitCode = yield* spawner.exitCode(
+    ChildProcess.make(
+      "xcrun",
+      [
+        "clang",
+        "-O2",
+        "-Wall",
+        "-fobjc-arc",
+        "-bundle",
+        "-mmacosx-version-min=13.0",
+        "-arch",
+        "arm64",
+        "-arch",
+        "x86_64",
+        "-framework",
+        "Cocoa",
+        "-o",
+        path.join(contents, "MacOS/DockRelay"),
+        path.join(source, "DockRelay.m"),
+      ],
+      { stdout: "inherit", stderr: "inherit" },
+    ),
+  );
+  if (exitCode !== 0) return yield* new DockRelayError({ exitCode });
+});
+
 const afterPackEffect = Effect.fn("macosAfterPack")(function* (context: AfterPackContext) {
   yield* pinUnpackedAssetTimes(context);
+  yield* addDockRelay(context);
   yield* Effect.tryPromise({
     try: () => prepareServerCompileCache(context),
     catch: (cause) => new ServerCompileCacheError({ cause }),
