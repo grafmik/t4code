@@ -77,11 +77,8 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** T4: the phone draws the sidebar's card, so a thread reads the same everywhere; long titles wrap. */
-export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
-  ...DEFAULT_STORED_SIDEBAR_ROW_LAYOUT,
-  middle: ["title:wrap"],
-};
+/** T4: the phone draws the sidebar's card, so a thread reads the same everywhere. */
+export const MOBILE_DEFAULT_STORED_LAYOUT = DEFAULT_STORED_SIDEBAR_ROW_LAYOUT;
 
 export function resolveSidebarRowLayout(
   stored: StoredSidebarRowLayout,

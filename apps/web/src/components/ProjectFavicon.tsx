@@ -316,6 +316,33 @@ function ProjectFaviconImage({
   );
 }
 
+/** Takes a row with a tile out of the sidebar's inset, to the edge. */
+export const PROJECT_TILE_ROW_CLASS_NAME = "-ms-(--sidebar-content-inset)";
+
+/** T4: the project's icon as a square filling the height of its row, against the row's edge. */
+export function ProjectTile({ className, ...input }: ProjectFaviconProps) {
+  const kind = input.project.projectIcon?.kind;
+  const isGlyph = kind === "lucide" || kind === "emoji";
+  return (
+    <span
+      aria-hidden="true"
+      data-slot="project-tile"
+      className={cn(
+        "pointer-events-none absolute inset-y-0 start-0 flex items-center justify-center overflow-hidden bg-muted",
+        !isGlyph && "*:size-full",
+        className,
+      )}
+    >
+      <ProjectFavicon
+        {...input}
+        className={
+          isGlyph ? "size-3/5" : "size-full rounded-none object-cover [&>svg]:rounded-none"
+        }
+      />
+    </span>
+  );
+}
+
 export function ProjectIconGlyph(props: { icon: ProjectIconOverride; className: string }) {
   return renderExplicitProjectIcon(props.icon, props.className);
 }

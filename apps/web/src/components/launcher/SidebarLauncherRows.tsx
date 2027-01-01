@@ -1,15 +1,17 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { LauncherRowItem } from "@t3tools/client-runtime/state/launcher-list";
+import {
+  type LauncherRowItem,
+  launcherTargetPath,
+} from "@t3tools/client-runtime/state/launcher-list";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { CloudIcon, FolderIcon, MessageSquarePlusIcon } from "lucide-react";
+import { CloudIcon, MessageSquarePlusIcon } from "lucide-react";
 import { useStore } from "zustand";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { attachSidebarTree } from "../../lib/sidebarTree";
 import { cn } from "../../lib/utils";
 import { textDirection } from "../../textDirection";
-import { sourceControlHostIcon } from "../CommandPaletteAddProject";
+import { PROJECT_TILE_ROW_CLASS_NAME, ProjectTile } from "../ProjectFavicon";
 import {
   activeSearchResultIndex,
   type SearchHighlight,
@@ -72,12 +74,11 @@ function SidebarLauncherRow(props: {
   const gt = useGT();
   const { item, launcher, result } = props;
   const isOpening = launcher.openingKey === item.key;
-  const iconClassName = "size-4 shrink-0 text-(--sidebar-icon-color)";
   return (
     <li
       ref={result?.isKeyboardHighlighted ? scrollRowIntoView : undefined}
       role={result === undefined ? undefined : "presentation"}
-      className="list-none"
+      className={cn("list-none", PROJECT_TILE_ROW_CLASS_NAME)}
     >
       <button
         type="button"
@@ -97,18 +98,22 @@ function SidebarLauncherRow(props: {
             })}
         onContextMenu={(event) => launcher.openContextMenu(item, event)}
         className={cn(
-          "flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 aria-disabled:cursor-default",
+          "relative flex min-h-11 w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-e-md py-1 ps-13.5 pe-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 aria-disabled:cursor-default",
           result?.isHighlighted
             ? "bg-sidebar-row-active text-sidebar-foreground forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2"
             : "text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
           result?.isKeyboardHighlighted && "ring-2 ring-inset ring-ring",
         )}
       >
-        {item.provider === null ? (
-          <FolderIcon aria-hidden className={iconClassName} />
-        ) : (
-          sourceControlHostIcon(sourceControlClients.get(item.provider), iconClassName)
-        )}
+        <ProjectTile
+          project={{
+            environmentId: item.environmentId,
+            workspaceRoot: launcherTargetPath(item.target),
+            title: item.title,
+          }}
+          className="w-11"
+          defer
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium text-foreground" dir={textDirection(item.title)}>
             {item.title}

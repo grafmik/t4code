@@ -1,34 +1,49 @@
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import {
   DELETE_EVERYWHERE_LABEL,
   removeFromMachineLabel,
 } from "@t3tools/client-runtime/state/folder-removal";
-import type {
-  LauncherListItem,
-  LauncherNewProjectItem,
-  LauncherRowItem,
+import {
+  type LauncherListItem,
+  type LauncherNewProjectItem,
+  type LauncherRowItem,
+  launcherTargetPath,
 } from "@t3tools/client-runtime/state/launcher-list";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
-import { View } from "react-native";
+import { View, type ViewStyle } from "react-native";
 
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { ProjectTile } from "../../components/ProjectFavicon";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { RowPressable } from "../../components/ui/RowPressable";
 import { cn } from "../../lib/cn";
-import { SourceControlIcon } from "../projects/SourceControlIcon";
-import { ThreadListSectionDivider, useThreadRowMetrics } from "../threads/thread-list-items";
 import {
-  THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+  ThreadListSectionDivider,
+  type ThreadRowMetrics,
+  useThreadRowMetrics,
+} from "../threads/thread-list-items";
+import {
   THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE,
-  THREAD_LIST_SIDEBAR_ROW_STYLE,
+  THREAD_LIST_TILE_ROW_CONTAINER_STYLE,
 } from "../threads/thread-list-row-appearance";
 
 type Pane = "screen" | "sidebar";
+
+const ROW_CONTAINER_STYLE = [
+  THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE,
+  THREAD_LIST_TILE_ROW_CONTAINER_STYLE,
+];
+
+const rowContentStyle = (metrics: ThreadRowMetrics): ViewStyle => ({
+  marginLeft: metrics.compactTileSize,
+  minHeight: metrics.compactTileSize,
+  paddingHorizontal: 12,
+  paddingVertical: 4,
+});
 
 function LauncherSectionRow(props: { readonly pane: Pane }) {
   const gt = useGT();
@@ -73,29 +88,8 @@ function LauncherRow(props: {
   const isRemoteOnly = item.target.kind === "clone";
   const mention = isRemoteOnly ? gt`On GitHub only` : item.mention;
   const detail = [props.environmentLabel, item.detail].filter(Boolean).join(" · ");
-  const icon =
-    item.provider === null ? null : (sourceControlClients.get(item.provider).icon ?? null);
   const content = (
-    <View className="flex-row items-start gap-2">
-      <View
-        className="items-center justify-center"
-        style={{ width: metrics.projectIconSize, height: metrics.titleLineHeight }}
-      >
-        {icon === null ? (
-          <SymbolView
-            name="folder"
-            size={metrics.projectIconSize * 0.85}
-            tintColorClassName={mutedIcon}
-            type="monochrome"
-          />
-        ) : (
-          <SourceControlIcon
-            icon={icon}
-            size={metrics.projectIconSize * 0.85}
-            colorClassName={mutedIcon}
-          />
-        )}
-      </View>
+    <View className="flex-row items-center gap-2" style={rowContentStyle(metrics)}>
       <View className="min-w-0 flex-1">
         <Text
           className={cn("text-base font-t3-medium", titleTone)}
@@ -135,18 +129,16 @@ function LauncherRow(props: {
           </View>
         )}
       </View>
-      <View className="justify-center" style={{ height: metrics.titleLineHeight }}>
-        {props.opening ? (
-          <AppActivityIndicator size="small" colorClassName="accent-primary" />
-        ) : (
-          <SymbolView
-            name="plus.bubble"
-            size={metrics.projectIconSize * 0.9}
-            tintColorClassName="accent-primary"
-            type="monochrome"
-          />
-        )}
-      </View>
+      {props.opening ? (
+        <AppActivityIndicator size="small" colorClassName="accent-primary" />
+      ) : (
+        <SymbolView
+          name="plus.bubble"
+          size={metrics.projectIconSize * 0.9}
+          tintColorClassName="accent-primary"
+          type="monochrome"
+        />
+      )}
     </View>
   );
   const row = (
@@ -157,13 +149,16 @@ function LauncherRow(props: {
       disabled={props.disabled}
       interactionClassName={sidebarPane ? "bg-thread-hover" : "bg-row-hover"}
       onPress={() => props.onPress(item)}
-      style={sidebarPane ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
     >
-      {sidebarPane ? (
-        content
-      ) : (
-        <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
-      )}
+      <ProjectTile
+        project={{
+          environmentId: item.environmentId,
+          workspaceRoot: launcherTargetPath(item.target),
+          title: item.title,
+        }}
+        size={metrics.compactTileSize}
+      />
+      {content}
     </RowPressable>
   );
   const { onRemove } = props;
@@ -189,7 +184,7 @@ function LauncherRow(props: {
         ]),
   ];
   return (
-    <View style={THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE}>
+    <View style={ROW_CONTAINER_STYLE}>
       {onRemove === null ? (
         row
       ) : (
@@ -218,19 +213,19 @@ function LauncherNewProjectRow(props: {
   const sidebarPane = props.pane === "sidebar";
   const title = gt`New project “${{ name: item.name }}”...`;
   const content = (
-    <View className="flex-row items-start gap-2">
+    <>
       <View
-        className="items-center justify-center"
-        style={{ width: metrics.projectIconSize, height: metrics.titleLineHeight }}
+        className="absolute bottom-0 left-0 top-0 items-center justify-center bg-subtle-strong"
+        style={{ width: metrics.compactTileSize }}
       >
         <SymbolView
           name="folder.badge.plus"
-          size={metrics.projectIconSize * 0.85}
+          size={metrics.compactTileSize * 0.5}
           tintColorClassName="accent-primary"
           type="monochrome"
         />
       </View>
-      <View className="min-w-0 flex-1">
+      <View className="justify-center" style={rowContentStyle(metrics)}>
         <Text
           className={cn(
             "text-base font-t3-medium",
@@ -251,10 +246,10 @@ function LauncherNewProjectRow(props: {
           {item.detail}
         </Text>
       </View>
-    </View>
+    </>
   );
   return (
-    <View style={THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE}>
+    <View style={ROW_CONTAINER_STYLE}>
       <RowPressable
         accessibilityLabel={title}
         accessibilityRole="button"
@@ -262,13 +257,8 @@ function LauncherNewProjectRow(props: {
         disabled={props.disabled}
         interactionClassName={sidebarPane ? "bg-thread-hover" : "bg-row-hover"}
         onPress={() => props.onPress(item)}
-        style={sidebarPane ? THREAD_LIST_SIDEBAR_ROW_STYLE : undefined}
       >
-        {sidebarPane ? (
-          content
-        ) : (
-          <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{content}</View>
-        )}
+        {content}
       </RowPressable>
     </View>
   );

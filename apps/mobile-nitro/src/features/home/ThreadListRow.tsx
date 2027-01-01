@@ -1134,7 +1134,7 @@ function defaultThreadCard(
             lineHeight={TITLE_LINE_HEIGHT}
             fontWeight={card.recede ? "regular" : "medium"}
             color={card.muteTitle ? tone.muted : tone.foreground}
-            numberOfLines={2}
+            numberOfLines={1}
             layout={CARD_TITLE_LAYOUT}
             style={
               card.fade || thread.titleRegeneration != null ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE

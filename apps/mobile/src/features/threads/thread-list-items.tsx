@@ -14,6 +14,8 @@ import {
   THREAD_LIST_ROW_DIVIDERS,
   THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_SIDEBAR_ROW_STYLE,
+  THREAD_LIST_TILE_ROW_CONTAINER_STYLE,
+  THREAD_LIST_TILE_ROW_STYLE,
   selectedThreadRowColors,
   getThreadListNewBranchMenuTitle,
   getThreadListRowAppearance,
@@ -81,6 +83,7 @@ import {
   type AccessibilityActionEvent,
   type GestureResponderEvent,
   type TextLayoutEvent,
+  type ViewStyle,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 
@@ -90,7 +93,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { Menu } from "../../components/ui/Menu";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ThreadGroupIcon, ThreadGroupTint } from "./ThreadGroupEditSheet";
-import { ProjectFavicon } from "../../components/ProjectFavicon";
+import { ProjectFavicon, ProjectTile } from "../../components/ProjectFavicon";
 import { groupIconFallbacks, sameProjects } from "@t3tools/client-runtime/state/project-grouping";
 import type {
   ProjectFolderDot,
@@ -177,6 +180,7 @@ import {
   resolveSidebarRowLines,
   type SidebarRowLayout,
   type SidebarRowToken,
+  withoutSidebarRowItem,
 } from "@t3tools/client-runtime/thread-row-layout";
 
 interface StatusLabel {
@@ -594,6 +598,8 @@ const FOLDER_DOT_CLASS_NAME: Record<ProjectFolderDot, string> = {
   working: "bg-adaptive-sky-600-400",
 };
 
+const FOLDER_HEADER_HEIGHT = 40;
+
 const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeader(props: {
   readonly scope: HomeProjectScope;
   readonly collapsed: boolean;
@@ -622,25 +628,25 @@ const ThreadListProjectFolderHeader = memo(function ThreadListProjectFolderHeade
             ? gt`${{ project: scope.title }}, working`
             : scope.title;
   return (
-    <View className={cn("mt-2 flex-row items-center", sidebarPane ? "pl-3 pr-1" : "pl-5 pr-3")}>
+    <View className={cn("mt-2 flex-row items-center", sidebarPane ? "pr-1" : "pr-3")}>
+      <ProjectTile
+        project={project}
+        size={FOLDER_HEADER_HEIGHT}
+        fallbackProjects={groupIconFallbacks(scope.projects, project)}
+      />
       <Pressable
         accessibilityLabel={folderLabel}
         accessibilityRole="button"
         accessibilityState={{ disabled: props.disabled, expanded: !props.collapsed }}
-        className="min-h-10 flex-1 flex-row items-center gap-2 pr-2"
+        className="flex-1 flex-row items-center gap-2 pr-2"
         disabled={props.disabled}
         onPress={() => props.onToggle(scope.key)}
-        style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        style={({ pressed }) => ({
+          minHeight: FOLDER_HEADER_HEIGHT,
+          paddingLeft: FOLDER_HEADER_HEIGHT + 10,
+          opacity: pressed ? 0.6 : 1,
+        })}
       >
-        <ProjectFavicon
-          environmentId={project.environmentId}
-          faviconPath={project.faviconPath}
-          projectIcon={project.projectIcon}
-          size={20}
-          projectTitle={project.title}
-          workspaceRoot={project.workspaceRoot}
-          fallbackProjects={groupIconFallbacks(scope.projects, project)}
-        />
         <Text
           className={cn(
             "min-w-0 flex-1 text-base font-t3-medium",
@@ -1347,6 +1353,8 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
         : rowAppearance.tertiaryForegroundClassName,
     },
   };
+  const showsTile = Boolean(props.project) && showsProjectIcon(rowLayout);
+  const tileContentStyle = showsTile ? cardTileContentStyle(metrics) : undefined;
   const draftStatus = isDraft ? (
     <View className="flex-row items-center gap-1" style={{ minHeight: metrics.titleLineHeight }}>
       <SymbolView
@@ -1371,7 +1379,7 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
   const rowContent = (
     <ThreadRowLines
       content={rowItemContent}
-      layout={rowLayout}
+      layout={showsTile ? withoutSidebarRowItem(rowLayout, "projectIcon") : rowLayout}
       status={draftStatus}
       belowTitle={
         !isDraft ? (
@@ -1404,7 +1412,11 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
           dormant={dormant}
           threadKey={pendingTask.key}
           backgroundColor={rowAppearance.swipeBackgroundColor}
-          containerStyle={rowAppearance.swipeContainerStyle}
+          containerStyle={
+            showsTile
+              ? [rowAppearance.swipeContainerStyle, THREAD_LIST_TILE_ROW_CONTAINER_STYLE]
+              : rowAppearance.swipeContainerStyle
+          }
           enableTrackpadSwipe
           fullSwipeAction="primary"
           fullSwipeWidth={props.fullSwipeWidth ?? windowWidth - 32}
@@ -1446,15 +1458,34 @@ export const ThreadListPendingRow = memo(function ThreadListPendingRow(props: {
                 interactionClassName={rowAppearance.interactionClassName}
                 interactionOpacity={rowAppearance.interactionOpacity}
                 onPress={() => onSelectPendingTask(pendingTask)}
-                style={rowAppearance.cardStyle}
+                style={
+                  showsTile
+                    ? [rowAppearance.cardStyle, THREAD_LIST_TILE_ROW_STYLE]
+                    : rowAppearance.cardStyle
+                }
               >
+                {showsTile && props.project ? (
+                  <ProjectTile
+                    project={props.project}
+                    size={metrics.cardTileSize}
+                    fallbackProjects={props.projectIconFallbacks}
+                  />
+                ) : null}
                 {sidebarPane ? (
-                  rowContent
+                  <View style={tileContentStyle}>{rowContent}</View>
                 ) : (
                   <View>
-                    <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{rowContent}</View>
+                    <View
+                      className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}
+                      style={showsTile ? TILE_CARD_PADDING_STYLE : undefined}
+                    >
+                      <View style={tileContentStyle}>{rowContent}</View>
+                    </View>
                     {THREAD_LIST_ROW_DIVIDERS && props.showTrailingDivider !== false ? (
-                      <View className="ml-5 h-px bg-border-subtle" />
+                      <View
+                        className="ml-5 h-px bg-border-subtle"
+                        style={showsTile ? { marginLeft: metrics.cardTileSize } : undefined}
+                      />
                     ) : null}
                   </View>
                 )}
@@ -1613,10 +1644,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   const grouped = props.outline !== undefined;
   const rowAppearance = getThreadListRowAppearance(theme, sidebarPane, selected);
 
+  const showsTile = !grouped && !inFolder && Boolean(props.project) && showsProjectIcon(rowLayout);
   const swipeContainerStyle =
     grouped && rowAppearance.swipeContainerStyle
       ? { ...rowAppearance.swipeContainerStyle, marginVertical: 0 }
-      : rowAppearance.swipeContainerStyle;
+      : showsTile
+        ? { ...rowAppearance.swipeContainerStyle, ...THREAD_LIST_TILE_ROW_CONTAINER_STYLE }
+        : rowAppearance.swipeContainerStyle;
 
   const rawStatus = resolveThreadListStatus(thread);
   const status = resolveThreadListRowStatus(thread);
@@ -2440,29 +2474,23 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       }}
     />
   ) : undefined;
-  const replacesProjectIcon =
-    selectionMode &&
-    !grouped &&
-    Boolean(props.project) &&
-    VISIBLE_ROW_LINES.some((line) => rowLayout[line].some((token) => token.id === "projectIcon"));
-  const checkboxSize =
-    replacesProjectIcon ||
-    (selectionMode && variant !== "card" && !inFolder && Boolean(props.project))
-      ? Math.round(metrics.projectIconSize)
-      : 22;
+  const tileSize = variant === "card" ? metrics.cardTileSize : metrics.compactTileSize;
+  const checkboxSize = 22;
   const selectionCheckbox = selectionMode ? (
     <View
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       className="justify-center"
-      style={
-        variant === "card" && !replacesProjectIcon ? { height: metrics.titleLineHeight } : undefined
-      }
+      style={variant === "card" && !showsTile ? { height: metrics.titleLineHeight } : undefined}
     >
       <View
         className={cn(
           "items-center justify-center",
-          multiSelected ? "border-primary bg-primary" : "border-secondary-border bg-transparent",
+          multiSelected
+            ? "border-primary bg-primary"
+            : showsTile
+              ? "border-white bg-transparent"
+              : "border-secondary-border bg-transparent",
         )}
         style={{
           width: checkboxSize,
@@ -2484,9 +2512,23 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </View>
   ) : null;
 
+  const projectTile =
+    showsTile && props.project ? (
+      <ProjectTile
+        project={props.project}
+        size={tileSize}
+        fallbackProjects={projectIconFallbacks}
+        dimmed={variant !== "card" && !(selected && snoozedRow)}
+        overlay={selectionCheckbox}
+      />
+    ) : null;
+  const tileContentStyle = showsTile ? cardTileContentStyle(metrics) : undefined;
+
   const cardLayout = props.outline
     ? threadGroupRowLayout(props.outline.differences, rowLayout)
-    : rowLayout;
+    : showsTile
+      ? withoutSidebarRowItem(rowLayout, "projectIcon")
+      : rowLayout;
   const rowNamesProject =
     inFolder ||
     ((variant === "card" || props.outline !== undefined) &&
@@ -2517,7 +2559,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     <ThreadRowLines
       content={rowItemContent}
       layout={cardLayout}
-      projectIconReplacement={replacesProjectIcon ? selectionCheckbox : undefined}
       error={
         showsError
           ? {
@@ -2588,7 +2629,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
 
   const selectableCardContent =
-    selectionMode && !replacesProjectIcon ? (
+    selectionMode && !showsTile ? (
       <View className="flex-row items-start gap-3">
         {selectionCheckbox}
         <View className="min-w-0 flex-1">{fadedCardContent}</View>
@@ -2623,14 +2664,16 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
 
   const selectionHint = multiSelected ? gt`Deselects this thread.` : gt`Selects this thread.`;
   const rowBackgroundClassName = rowAppearance.className;
-  const cardStyle =
-    multiSelected && !selected
-      ? { ...rowAppearance.cardStyle, backgroundColor: theme["--color-thread-hover"] }
-      : rowAppearance.cardStyle;
-  const slimStyle =
-    multiSelected && !selected
-      ? { ...rowAppearance.style, backgroundColor: theme["--color-thread-hover"] }
-      : rowAppearance.style;
+  const rowStyle = (style: ViewStyle | undefined) =>
+    showsTile || (multiSelected && !selected)
+      ? {
+          ...style,
+          ...(showsTile ? THREAD_LIST_TILE_ROW_STYLE : {}),
+          ...(multiSelected && !selected ? { backgroundColor: theme["--color-thread-hover"] } : {}),
+        }
+      : style;
+  const cardStyle = rowStyle(rowAppearance.cardStyle);
+  const slimStyle = rowStyle(rowAppearance.style);
 
   // Without a swipeable, Pressable treats a drag across the row as a tap.
   const pressStartX = useRef<number | null>(null);
@@ -2699,15 +2742,24 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             sidebarPane={sidebarPane}
           />
         ) : null}
+        {projectTile}
         {sidebarPane ? (
-          selectableCardContent
+          <View style={tileContentStyle}>{selectableCardContent}</View>
         ) : (
           <View>
-            <View className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}>{selectableCardContent}</View>
+            <View
+              className={THREAD_LIST_ROW_CONTENT_CLASS_NAME}
+              style={showsTile ? TILE_CARD_PADDING_STYLE : undefined}
+            >
+              <View style={tileContentStyle}>{selectableCardContent}</View>
+            </View>
             {THREAD_LIST_ROW_DIVIDERS &&
             props.showTrailingDivider !== false &&
             (!grouped || props.groupEnd) ? (
-              <View className="ml-5 h-px bg-border-subtle" />
+              <View
+                className="ml-5 h-px bg-border-subtle"
+                style={showsTile ? { marginLeft: tileSize } : undefined}
+              />
             ) : null}
           </View>
         )}
@@ -2728,9 +2780,19 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         {...rowPress(close)}
         style={slimStyle}
       >
+        {projectTile}
         <View
           collapsable={false}
-          style={syncDimmed ? SYNC_DIMMED_STYLE : undefined}
+          style={[
+            syncDimmed ? SYNC_DIMMED_STYLE : undefined,
+            showsTile
+              ? {
+                  marginLeft: tileSize,
+                  minHeight: tileSize,
+                  paddingVertical: COMPACT_ROW_VERTICAL_PADDING,
+                }
+              : undefined,
+          ]}
           className={cn(
             "flex-row items-center gap-2",
             inFolder
@@ -2743,28 +2805,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               : cn("min-h-[44px] py-2", THREAD_LIST_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3"),
           )}
         >
-          {selectionMode && !inFolder && props.project ? (
-            selectionCheckbox
-          ) : (
-            <>
-              {selectionCheckbox}
-              {!inFolder &&
-              props.project &&
-              !rowLayout.hidden.some((token) => token.id === "projectIcon") ? (
-                <View className={selected && snoozedRow ? undefined : "opacity-40"}>
-                  <ProjectFavicon
-                    environmentId={thread.environmentId}
-                    faviconPath={props.project.faviconPath}
-                    projectIcon={props.project.projectIcon}
-                    size={metrics.projectIconSize}
-                    projectTitle={props.project.title}
-                    workspaceRoot={props.project.workspaceRoot}
-                    fallbackProjects={projectIconFallbacks}
-                  />
-                </View>
-              ) : null}
-            </>
-          )}
+          {showsTile ? null : selectionCheckbox}
           <View className="min-w-0 flex-1">
             <Text
               className={cn(
@@ -2924,6 +2965,12 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   );
 }, rowPropsEqual);
 
+const CARD_VERTICAL_PADDING = THREAD_LIST_SIDEBAR_ROW_STYLE.paddingVertical;
+const COMPACT_ROW_VERTICAL_PADDING = 8;
+const TILE_CARD_PADDING_STYLE = { paddingVertical: CARD_VERTICAL_PADDING } satisfies ViewStyle;
+// `mt-1` above each of ThreadRowLines' lines, at this app's 14 px rem.
+const LINE_GAP = 3.5;
+
 export type ThreadRowMetrics = ReturnType<typeof useThreadRowMetrics>;
 
 export function useThreadRowMetrics() {
@@ -2936,9 +2983,14 @@ export function useThreadRowMetrics() {
   );
   const titleLineHeight =
     Platform.OS === "android" ? androidTitleLineHeight : titleTypography.lineHeight * fontScale;
+  const metadataLineHeight = metadataTypography.lineHeight * fontScale;
   return {
     titleLineHeight,
-    metadataLineHeight: metadataTypography.lineHeight * fontScale,
+    metadataLineHeight,
+    /** As tall as a card's three lines, their gaps and its padding, so the tile is a square. */
+    cardTileSize: titleLineHeight + 2 * (metadataLineHeight + LINE_GAP) + 2 * CARD_VERTICAL_PADDING,
+    /** The same for a row of two lines. */
+    compactTileSize: titleLineHeight + metadataLineHeight + 2 * COMPACT_ROW_VERTICAL_PADDING,
     projectIconSize: titleTypography.fontSize * 1.25 * fontScale,
     machineIconSize: metadataTypography.fontSize * fontScale,
     onTitleTextLayout:
@@ -3226,12 +3278,20 @@ const isTextItem = (token: SidebarRowToken) =>
 
 const VISIBLE_ROW_LINES = ["top", "middle", "bottom"] as const;
 
+const showsProjectIcon = (layout: SidebarRowLayout) =>
+  !layout.hidden.some((token) => token.id === "projectIcon");
+
+/** Starts a card's lines past its tile, centered when they are fewer than the tile is tall. */
+const cardTileContentStyle = (metrics: ThreadRowMetrics): ViewStyle => ({
+  marginLeft: metrics.cardTileSize,
+  minHeight: metrics.cardTileSize - 2 * CARD_VERTICAL_PADDING,
+  justifyContent: "center",
+});
+
 /** The lines of a thread card, laid out as `layout` says. */
 export function ThreadRowLines(props: {
   readonly content: ThreadRowItemContent;
   readonly layout: SidebarRowLayout;
-  /** Replaces the project icon in place (e.g. multi-select checkbox without shifting titles). */
-  readonly projectIconReplacement?: ReactNode;
   /** A failed run's error, shown on the line under the title. */
   readonly error?: { readonly text: string; readonly className: string } | null;
   /** The run status. It takes the Time item's place, or ends the top line when Time is hidden. */
@@ -3250,13 +3310,7 @@ export function ThreadRowLines(props: {
   const itemNode = (token: SidebarRowToken) => {
     if (nodes.has(token)) return nodes.get(token);
     const node =
-      token.id === "time" && status !== null
-        ? status
-        : token.id === "projectIcon" &&
-            props.projectIconReplacement !== undefined &&
-            content.project
-          ? props.projectIconReplacement
-          : threadRowItemNode(token, content, m);
+      token.id === "time" && status !== null ? status : threadRowItemNode(token, content, m);
     nodes.set(token, node);
     return node;
   };

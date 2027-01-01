@@ -10,7 +10,6 @@ import { SquarePenIcon, XIcon } from "lucide-react";
 import {
   memo,
   useState,
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -23,7 +22,11 @@ import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility, setFileDragActive } from "../Sidebar.logic";
 import { usePendingKeyOwners } from "../chat/pendingKeys";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
-import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import {
+  PROJECT_TILE_ROW_CLASS_NAME,
+  type ProjectFaviconProject,
+  ProjectTile,
+} from "../ProjectFavicon";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -32,6 +35,10 @@ import {
   type DraftSessionState,
 } from "../../composerDraftStore";
 import {
+  CARD_TILE_CLASS_NAME,
+  CARD_TILE_INSET_CLASS_NAME,
+  CARD_TILE_SURFACE_CLASS_NAME,
+  cardSizeStyle,
   draftPenClassName,
   draftSurfaceClassName,
   JUMP_HINT_SLOT_CLASS_NAME,
@@ -219,7 +226,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     onDiscard(draftId);
   };
   return (
-    <li className="list-none py-0.5">
+    <li className={cn("list-none py-0.5", props.project && PROJECT_TILE_ROW_CLASS_NAME)}>
       <div
         role="button"
         tabIndex={0}
@@ -233,25 +240,29 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
             ? "bg-sidebar-row-active forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
             : draftSurfaceClassName,
           isFileDragOver && "ring-1 ring-inset ring-primary/70",
+          props.project && CARD_TILE_SURFACE_CLASS_NAME,
         )}
+        style={cardSizeStyle(props.cardHeight)}
         {...fileDropHandlers}
         onClick={handleActivate}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
       >
+        {props.project ? (
+          <ProjectTile
+            project={props.project}
+            fallbackProjects={props.projectIconFallbacks}
+            className={CARD_TILE_CLASS_NAME}
+          />
+        ) : null}
         <div
-          className="relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)"
-          style={{ "--sidebar-card-height": props.cardHeight } as CSSProperties}
+          className={cn(
+            "relative z-10 h-(--sidebar-card-height) px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
+            props.project && CARD_TILE_INSET_CLASS_NAME,
+          )}
         >
           <div className="flex h-5 min-w-0 items-center gap-1.5">
             <SquarePenIcon aria-hidden className={draftPenClassName} />
-            {props.project ? (
-              <ProjectFavicon
-                project={props.project}
-                fallbackProjects={props.projectIconFallbacks}
-                className="size-4 shrink-0"
-              />
-            ) : null}
             <span
               className="min-w-0 flex-1 truncate text-xs font-medium text-secondary-label"
               dir={props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined}

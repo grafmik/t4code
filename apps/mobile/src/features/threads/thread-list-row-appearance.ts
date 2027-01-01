@@ -17,6 +17,9 @@ export const THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE = {
   borderRadius: 12,
   overflow: "hidden",
 } satisfies ViewStyle;
+/** T4: the shape of a row that starts with a project tile. */
+export const THREAD_LIST_TILE_ROW_STYLE: ViewStyle = {};
+export const THREAD_LIST_TILE_ROW_CONTAINER_STYLE: ViewStyle = {};
 
 export const THREAD_LIST_GROUP_INSETS = {
   headingClassName: "pl-5",

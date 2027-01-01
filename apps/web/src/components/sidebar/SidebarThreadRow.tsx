@@ -144,7 +144,12 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
-import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
+import {
+  PROJECT_TILE_ROW_CLASS_NAME,
+  ProjectFavicon,
+  type ProjectFaviconProject,
+  ProjectTile,
+} from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -268,6 +273,19 @@ function terminalProcessLabel(count: number, resolve: MessageResolver): string {
 const LINE_BADGE_ROOM_CLASS_NAME = "-mr-0.75 pr-0.75";
 const DIMMED_PROJECT_ICON_CLASS_NAME =
   "opacity-40 grayscale group-focus-within/sidebar-row:opacity-100 group-focus-within/sidebar-row:grayscale-0 group-hover/sidebar-row:opacity-100 group-hover/sidebar-row:grayscale-0";
+
+/** Grows a card over its list item's padding, so its tile meets the next one. */
+export const CARD_TILE_SURFACE_CLASS_NAME = "-my-0.5 rounded-s-none py-0.5";
+export const CARD_TILE_CLASS_NAME = "w-(--sidebar-tile-size)";
+/** Starts a card's text past its tile. */
+export const CARD_TILE_INSET_CLASS_NAME = "ms-(--sidebar-tile-size)";
+export const cardSizeStyle = (cardHeight: string) =>
+  ({
+    "--sidebar-card-height": cardHeight,
+    "--sidebar-tile-size": `calc(${cardHeight} + 0.25rem)`,
+  }) as CSSProperties;
+const DIMMED_PROJECT_TILE_CLASS_NAME =
+  "opacity-60 transition-opacity group-focus-within/sidebar-row:opacity-100 group-hover/sidebar-row:opacity-100";
 
 export function SidebarProviderStack(props: {
   thread: SidebarThreadSummary;
@@ -1616,6 +1634,23 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
     />
   ) : null;
+  // Rows under a project or group heading keep the small icon, if any.
+  const projectTile =
+    (variant === "card" || variant === "slim") &&
+    props.project &&
+    !props.layout.hidden.some((token) => token.id === "projectIcon") ? (
+      <ProjectTile
+        project={props.project}
+        fallbackProjects={projectIconFallbacks}
+        className={cn(
+          variant === "card" ? CARD_TILE_CLASS_NAME : "w-9",
+          variantAction !== "settle" &&
+            !props.isActive &&
+            !searchResult?.isHighlighted &&
+            DIMMED_PROJECT_TILE_CLASS_NAME,
+        )}
+      />
+    ) : null;
   const compactEnvironment =
     props.environmentLabel === null ? null : (
       <SharedTooltipTrigger
@@ -1695,7 +1730,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
       case "projectIcon":
-        return projectFavicon;
+        return projectTile ? null : projectFavicon;
       case "projectName":
         return props.projectDisplayName ? (
           <span
@@ -1717,6 +1752,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             className={cn(
               "flex items-center gap-1.5 text-secondary-label text-xs",
               sidebarRowItemFlexClassName(token, titleStretches),
+              // A crowded line squeezes the label, not its icon.
+              "min-w-3.5",
             )}
           >
             {environmentIcon}
@@ -1954,6 +1991,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
+          projectTile && PROJECT_TILE_ROW_CLASS_NAME,
           !outline && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
@@ -2014,6 +2052,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
                 outline ? "ps-3" : inFolder && "ps-9",
+                projectTile && "rounded-s-none ps-11.5",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2025,9 +2064,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             />
           }
         >
+          {projectTile}
           {/* `contents` keeps one-line rows a single flex row. */}
           <div className={multiline ? "flex h-6 min-w-0 items-center gap-2.5" : "contents"}>
-            {inFolder || !shows("projectIcon") ? null : (
+            {inFolder || projectTile || !shows("projectIcon") ? null : (
               <span
                 className={cn(
                   "flex shrink-0 items-center transition-opacity",
@@ -2226,6 +2266,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
         "list-none py-0.5 [content-visibility:auto]",
+        projectTile && PROJECT_TILE_ROW_CLASS_NAME,
         sortable?.isDragging && "relative z-20",
         props.dragInGroup && "ps-5",
       )}
@@ -2241,7 +2282,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             aria-current={accessibility.current}
             data-testid="sidebar-row-card"
             aria-busy={isRegeneratingTitle || undefined}
-            className={rowSurfaceClassName}
+            className={cn(rowSurfaceClassName, projectTile && CARD_TILE_SURFACE_CLASS_NAME)}
+            style={cardSizeStyle(cardHeight)}
             onClick={handleClick}
             onPointerEnter={intentPrefetch.onPointerEnter}
             onPointerLeave={intentPrefetch.onPointerLeave}
@@ -2276,14 +2318,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           />
         }
       >
+        {projectTile}
         {/* Set through a class, not an inline height: without app CSS (browser tests), the
             unstyled contents would overflow a fixed height onto the next card. */}
         <div
           className={cn(
             "relative z-10 px-(--sidebar-row-content-inset) py-(--sidebar-content-inset)",
             titleGrows ? "min-h-(--sidebar-card-height)" : "h-(--sidebar-card-height)",
+            projectTile && CARD_TILE_INSET_CLASS_NAME,
           )}
-          style={{ "--sidebar-card-height": cardHeight } as CSSProperties}
         >
           <div
             className={cn(
@@ -2422,7 +2465,12 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           {metaLine}
         </div>
         {searchResult?.match ? (
-          <div className="px-(--sidebar-row-content-inset) pb-(--sidebar-content-inset)">
+          <div
+            className={cn(
+              "px-(--sidebar-row-content-inset) pb-(--sidebar-content-inset)",
+              projectTile && CARD_TILE_INSET_CLASS_NAME,
+            )}
+          >
             <ThreadSearchMatchExcerpt
               match={{
                 source: searchResult.match.source,

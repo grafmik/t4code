@@ -19,6 +19,14 @@ export const THREAD_LIST_SIDEBAR_ROW_CONTAINER_STYLE = {
   marginHorizontal: 8,
   marginVertical: 2,
 } satisfies ViewStyle;
+/** T4: a row that starts with a project tile runs edge to edge, a pixel from the next. */
+export const THREAD_LIST_TILE_ROW_STYLE: ViewStyle = { borderRadius: 0 };
+export const THREAD_LIST_TILE_ROW_CONTAINER_STYLE: ViewStyle = {
+  borderRadius: 0,
+  marginHorizontal: 0,
+  marginVertical: 0,
+  marginBottom: 1,
+};
 
 export const THREAD_LIST_GROUP_INSETS = {
   headingClassName: "pl-3",

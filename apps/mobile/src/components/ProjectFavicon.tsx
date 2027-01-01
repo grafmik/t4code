@@ -2,8 +2,8 @@ import { useGT } from "gt-react-native";
 import { SymbolView } from "./ui/AppSymbol";
 import { AppText } from "./ui/AppText";
 import { Image } from "expo-image";
-import { memo, useLayoutEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { memo, type ReactNode, useLayoutEffect, useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProjectIconOverride } from "@t3tools/contracts/project";
@@ -36,10 +36,62 @@ import {
 
 const EMPTY_FAVICON_URL = Atom.make<string | null>(null);
 
+const styles = StyleSheet.create({
+  fill: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
+/** T4: the project's icon as a square filling the height of its row, against the row's edge. */
+export function ProjectTile(props: {
+  readonly project: ProjectFaviconSource & Pick<EnvironmentProject, "title">;
+  readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource> | undefined;
+  /** The tile's width, which is the height of an ordinary row. */
+  readonly size: number;
+  readonly dimmed?: boolean;
+  /** Drawn over the icon, such as the checkbox of a row being selected. */
+  readonly overlay?: ReactNode;
+}) {
+  const { project } = props;
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute bottom-0 left-0 top-0 items-center justify-center overflow-hidden bg-subtle-strong"
+      style={{ width: props.size }}
+    >
+      <View style={[styles.fill, props.dimmed ? { opacity: 0.6 } : undefined]}>
+        <ProjectFavicon
+          fill
+          environmentId={project.environmentId}
+          faviconPath={project.faviconPath}
+          projectIcon={project.projectIcon}
+          projectTitle={project.title}
+          size={props.size}
+          workspaceRoot={project.workspaceRoot}
+          fallbackProjects={props.fallbackProjects ?? []}
+        />
+      </View>
+      {props.overlay ? (
+        <View className="bg-black/40" style={styles.fill}>
+          {props.overlay}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly environmentId: EnvironmentId;
   readonly open?: boolean;
   readonly size?: number;
+  /** Covers the positioned parent edge to edge; `size` then only scales a symbol or a text. */
+  readonly fill?: boolean;
   readonly projectTitle: string;
   readonly workspaceRoot?: string | null;
   readonly faviconPath?: string | null;
@@ -48,6 +100,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   readonly fallbackProjects?: ReadonlyArray<ProjectFaviconSource>;
 }) {
   const size = props.size ?? 42;
+  const fill = props.fill === true;
   const symbol = resolveProjectIconSymbol(props.projectIcon);
   const glyph = resolveProjectIconGlyph(props.projectIcon, props.projectTitle);
   const faviconUrl = useAtomValue(
@@ -72,7 +125,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
     return (
       <SymbolView
         name={symbol.name}
-        size={size}
+        size={fill ? size * FILL_GLYPH_SCALE : size}
         tintColorClassName={projectIconColorClassNames(symbol.color).tint}
         type="monochrome"
       />
@@ -80,7 +133,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
   }
 
   if (glyph !== null) {
-    return <ProjectIconGlyphView glyph={glyph} size={size} />;
+    return <ProjectIconGlyphView glyph={glyph} size={size} fill={fill} />;
   }
 
   if (renderableFaviconUrl === null && props.fallbackProjects?.length) {
@@ -89,6 +142,7 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
         projects={props.fallbackProjects}
         projectTitle={props.projectTitle}
         size={size}
+        fill={fill}
         open={props.open}
       />
     );
@@ -102,9 +156,12 @@ export const ProjectFavicon = memo(function ProjectFavicon(props: {
       open={props.open}
       projectTitle={props.projectTitle}
       size={size}
+      fill={fill}
     />
   );
 });
+
+const FILL_GLYPH_SCALE = 0.6;
 
 type ProjectFaviconSource = Pick<
   EnvironmentProject,
@@ -115,6 +172,7 @@ function FallbackProjectFavicon(props: {
   readonly projects: ReadonlyArray<ProjectFaviconSource>;
   readonly projectTitle: string;
   readonly size: number;
+  readonly fill: boolean;
   readonly open: boolean | undefined;
 }) {
   const [project, ...laterProjects] = props.projects;
@@ -127,6 +185,7 @@ function FallbackProjectFavicon(props: {
       projectIcon={project.projectIcon}
       projectTitle={props.projectTitle}
       size={props.size}
+      fill={props.fill}
       fallbackProjects={laterProjects}
       {...(props.open === undefined ? {} : { open: props.open })}
     />
@@ -136,8 +195,11 @@ function FallbackProjectFavicon(props: {
 export function ProjectIconGlyphView(props: {
   readonly glyph: ProjectIconGlyph;
   readonly size: number;
+  readonly fill?: boolean;
 }) {
-  const { glyph, size } = props;
+  const { glyph } = props;
+  const fill = props.fill === true;
+  const size = fill ? props.size * FILL_GLYPH_SCALE : props.size;
   if (glyph.kind === "emoji") {
     return (
       <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
@@ -160,13 +222,17 @@ export function ProjectIconGlyphView(props: {
   return (
     <View
       className={colors.background}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size * 0.25,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      style={
+        fill
+          ? styles.fill
+          : {
+              width: size,
+              height: size,
+              borderRadius: size * 0.25,
+              alignItems: "center",
+              justifyContent: "center",
+            }
+      }
     >
       <AppText
         allowFontScaling={false}
@@ -192,6 +258,7 @@ function ProjectFaviconImage(props: {
   readonly open?: boolean;
   readonly projectTitle: string;
   readonly size: number;
+  readonly fill: boolean;
 }) {
   const gt = useGT();
   const faviconRequest = createProjectFaviconRequest(props.cacheKey, props.faviconUrl);
@@ -224,19 +291,23 @@ function ProjectFaviconImage(props: {
 
   return (
     <View
-      style={{
-        width: props.size,
-        height: props.size,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
+      style={
+        props.fill
+          ? styles.fill
+          : {
+              width: props.size,
+              height: props.size,
+              alignItems: "center",
+              justifyContent: "center",
+            }
+      }
     >
       {showImage ? null : fallbackGlyph ? (
-        <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} />
+        <ProjectIconGlyphView glyph={fallbackGlyph} size={props.size} fill={props.fill} />
       ) : (
         <SymbolView
           name={{ ios: "folder.fill", android: props.open ? "folder_open" : "folder" }}
-          size={props.size}
+          size={props.fill ? props.size * FILL_GLYPH_SCALE : props.size}
           tintColorClassName={"accent-icon-subtle"}
           type="monochrome"
         />
@@ -253,13 +324,17 @@ function ProjectFaviconImage(props: {
           cachePolicy={inlineFaviconUrl !== null ? "memory" : "memory-disk"}
           recyclingKey={faviconRequest.cacheKey}
           accessibilityLabel={gt`${{ projectTitle: props.projectTitle }} favicon`}
-          style={{
-            width: props.size,
-            height: props.size,
-            borderRadius: props.size * 0.16,
-            ...(showImage ? {} : { position: "absolute" as const, opacity: 0 }),
-          }}
-          contentFit="contain"
+          style={
+            props.fill
+              ? [StyleSheet.absoluteFill, showImage ? undefined : { opacity: 0 }]
+              : {
+                  width: props.size,
+                  height: props.size,
+                  borderRadius: props.size * 0.16,
+                  ...(showImage ? {} : { position: "absolute" as const, opacity: 0 }),
+                }
+          }
+          contentFit={props.fill ? "cover" : "contain"}
           onLoad={() => {
             if (!markProjectFaviconLoaded(faviconRequest)) return;
             setStatus("loaded");

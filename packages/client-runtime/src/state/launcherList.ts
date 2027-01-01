@@ -9,6 +9,11 @@ export type LauncherTarget =
   | { readonly kind: "folder"; readonly path: string }
   | { readonly kind: "clone"; readonly clone: CatalogClone };
 
+/** The folder on the machine, or where the repository would be cloned; names its icon either way. */
+export function launcherTargetPath(target: LauncherTarget): string {
+  return target.kind === "folder" ? target.path : target.clone.destinationPath;
+}
+
 export interface LauncherRowItem {
   readonly type: "launcher-row";
   readonly key: string;
