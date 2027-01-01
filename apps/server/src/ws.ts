@@ -355,6 +355,7 @@ import * as OtlpEndpointCheck from "./observability/OtlpEndpointCheck.ts";
 import * as TextGenerators from "./textGeneration/TextGenerators.ts";
 import * as SourceControlRepositoryService from "./sourceControl/SourceControlRepositoryService.ts";
 import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
+import { catalogProjectIcon } from "./project/catalogProjectIcon.ts";
 import * as ProjectCatalog from "./project/ProjectCatalog.ts";
 import * as ProjectRemoval from "./project/ProjectRemoval.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
@@ -4847,6 +4848,16 @@ const layerWsRpc = (
                         }),
                     ),
                   );
+                const catalogIcon =
+                  Option.isSome(project) && project.value.faviconPath
+                    ? null
+                    : yield* catalogProjectIcon(input.resource.cwd);
+                if (catalogIcon !== null) {
+                  return yield* issueAssetUrl({
+                    resource: { ...input.resource, cwd: path.dirname(catalogIcon) },
+                    projectFaviconPath: catalogIcon,
+                  });
+                }
                 if (Option.isNone(project)) {
                   return yield* new AssetWorkspaceContextNotFoundError({
                     resource: input.resource,

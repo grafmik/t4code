@@ -19,7 +19,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlBuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 
-const EXTERNAL_ROOT = "~/app";
+export const EXTERNAL_ROOT = "~/app";
 const FOLDER_CONCURRENCY = 16;
 const GITHUB = sourceControlDefinitions.get("github");
 
