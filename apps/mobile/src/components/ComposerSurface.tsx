@@ -45,11 +45,26 @@ const EXPANDED_EDITOR_INSET = 14;
 // Room under the expanded editor for the toolbar row.
 const EXPANDED_EDITOR_BOTTOM = 52;
 
-/** `hasContent`: a draft, or a placeholder that wraps (`placeholderHint`), so it may need the row. */
+// A narrower row cannot hold a comfortable draft beside the model's name and effort.
+const ONE_ROW_COMPOSER_MIN_WIDTH = 600;
+/** T4: a phone-wide composer keeps its controls under the draft, even while it is empty. */
+export function composerIsStacked(rowWidth: number): boolean {
+  return rowWidth < ONE_ROW_COMPOSER_MIN_WIDTH;
+}
+// Added above and below a stacked draft, so its empty line is as tall a target as a button.
+const STACKED_EDITOR_EXTRA_INSET = 4;
+/** How much taller the stacked composer is than the one-row one, before its first layout. */
+export const STACKED_COMPOSER_EXTRA_HEIGHT = EXPANDED_EDITOR_BOTTOM;
+
+/**
+ * `hasContent`: a draft, or a placeholder that wraps (`placeholderHint`), so it may need the row.
+ * `stacked`: the draft always has the row.
+ */
 export function useCompactComposerEditor(
   text: ScaledTextRole,
   hasContent: boolean,
   animate: boolean,
+  stacked = false,
 ) {
   const [contentSize, setContentSize] = useState({ width: 0, height: 0 });
   const [compactWidth, setCompactWidth] = useState(0);
@@ -58,7 +73,8 @@ export function useCompactComposerEditor(
   const editorX = useSharedValue(0);
   const editorWidth = useSharedValue(0);
   const inset =
-    Platform.OS === "android" ? COLLAPSED_EDITOR_DEFAULT_INSET : collapsedEditorInset(text);
+    (Platform.OS === "android" ? COLLAPSED_EDITOR_DEFAULT_INSET : collapsedEditorInset(text)) +
+    (stacked ? STACKED_EDITOR_EXTRA_INSET : 0);
   const minimum = Math.max(INLINE_EDITOR_HEIGHT, Math.ceil(text.lineHeight) + 2 * inset);
   const height = Math.max(
     minimum,
@@ -67,9 +83,10 @@ export function useCompactComposerEditor(
   // A line that fits the expanded editor may still overflow its compact slot.
   // Compare its measured width too so widening cannot trigger a collapse loop.
   const isExpanded =
-    hasContent &&
-    (contentHeight > text.lineHeight * 1.5 ||
-      (compactWidth > 0 && contentSize.width > compactWidth));
+    stacked ||
+    (hasContent &&
+      (contentHeight > text.lineHeight * 1.5 ||
+        (compactWidth > 0 && contentSize.width > compactWidth)));
   const compactRowHeight = Math.max(44, minimum);
   const compactBottom = (compactRowHeight - minimum) / 2;
   const isRTL = I18nManager.isRTL;

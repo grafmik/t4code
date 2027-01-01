@@ -19,6 +19,7 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import type { LegendListRenderItemProps } from "@legendapp/list/react-native";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
@@ -88,6 +89,7 @@ import {
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
 import { activeComposerDraftKey, useQueuedRunEdit } from "../../state/queued-run-edit";
 import { selectThreadModel } from "../../state/thread-model-selection";
+import { setKeepFullHistory, useKeepFullHistory } from "../../state/use-thread-composer-state";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { providerWorkspaceSnapshotRefresh } from "../../state/provider-workspace-snapshot-refresh";
@@ -274,7 +276,7 @@ function SwitchRow(props: {
 }) {
   return (
     <View className="ml-4 min-h-[48px] flex-row items-center justify-between gap-2 border-b border-border-subtle pr-3.5 py-2">
-      <Text className="shrink text-base text-foreground" numberOfLines={1}>
+      <Text className="shrink text-base text-foreground" numberOfLines={3}>
         {props.label}
       </Text>
       <ThemedSwitch
@@ -302,6 +304,14 @@ type ThreadSettingsSessionProps = {
   readonly onUpdateOptionSelections: (selections: ReadonlyArray<ProviderOptionSelection>) => void;
   readonly runtimeMode: RuntimeMode;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly compaction?: NextSendCompaction | undefined;
+};
+
+/** What the next send does with the history it would compact first. */
+type NextSendCompaction = {
+  readonly tokens: number;
+  readonly compacts: boolean;
+  readonly onChange: (compacts: boolean) => void;
 };
 
 /** The composer draft the sheet edits: the thread's own, or a queued message being edited. */
@@ -309,6 +319,8 @@ export type ExistingThreadSettingsRouteParams = {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly draftKey: string;
+  /** The history the next send compacts first, when it does. */
+  readonly compactTokens?: number;
 };
 
 type ThreadSettingsSessionValue = {
@@ -321,6 +333,7 @@ type ThreadSettingsSessionValue = {
   readonly runtimeMode: RuntimeMode;
   readonly runtimeModeChoices: ReadonlyArray<RuntimeModeChoice>;
   readonly onUpdateRuntimeMode: (mode: RuntimeMode) => void;
+  readonly compaction: NextSendCompaction | undefined;
   readonly displayedDescriptors: ReadonlyArray<ProviderOptionDescriptor>;
   readonly promptTraits: ReturnType<typeof getPromptControlledTraits>;
   readonly displayedModelSelection: ModelSelection | null;
@@ -584,6 +597,7 @@ function ThreadSettingsSessionProvider(
     runtimeMode: compatibleRuntimeMode,
     runtimeModeChoices,
     onUpdateRuntimeMode: props.onUpdateRuntimeMode,
+    compaction: props.compaction,
     displayedDescriptors,
     promptTraits,
     displayedModelSelection: props.selectedModel,
@@ -819,6 +833,7 @@ function ThreadSettingsOptionsItem(props: {
   const gt = useGT();
   const m = useMessages();
   const session = useThreadSettingsSession();
+  const { compaction } = session;
   const configs = useAtomValue(environmentServerConfigsAtom);
   const selectedProvider = session.environmentId
     ? (configs
@@ -909,6 +924,15 @@ function ThreadSettingsOptionsItem(props: {
             </Animated.View>
           );
         })}
+        {compaction ? (
+          <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
+            <SwitchRow
+              label={gt`Compact ${{ tokens: formatTokens(compaction.tokens) }} tokens of history before sending`}
+              value={compaction.compacts}
+              onValueChange={compaction.onChange}
+            />
+          </Animated.View>
+        ) : null}
         <Animated.View layout={THREAD_SETTINGS_OPTIONS_LAYOUT_TRANSITION}>
           <OptionMenu
             isLast
@@ -1083,8 +1107,8 @@ function ThreadSettingsMainContent(props: {
   const catalogItems = buildThreadSettingsCatalogItems(session, m, locale);
   const [height, setHeight] = useState(0);
   const searching = session.searchQuery.trim().length > 0;
-  const pinsOptions =
-    !searching && height >= Math.max(400, 200 + session.displayedDescriptors.length * 50);
+  const optionRows = session.displayedDescriptors.length + (session.compaction ? 1 : 0);
+  const pinsOptions = !searching && height >= Math.max(400, 200 + optionRows * 50);
   const showModel = !catalogItems.some(
     (item) => item.kind === "model" && session.isApplied(item.option),
   );
@@ -1287,6 +1311,8 @@ export function ExistingThreadSettingsRouteScreen({
   const reportedModelSelection = useThreadReportedModelSelection(selectedThreadDetailRef);
   const threadKey = scopedThreadKey(route.params.environmentId, route.params.threadId);
   const queuedRunEdit = useQueuedRunEdit(threadKey);
+  const keepsFullHistory = useKeepFullHistory(threadKey);
+  const { compactTokens } = route.params;
   // A queued edit can end while the sheet is open; the prompt then belongs to the thread's draft.
   const draftKey = activeComposerDraftKey(threadKey, route.params.draftKey, queuedRunEdit);
   const draftSettings = useComposerDraftSettings(draftKey);
@@ -1342,6 +1368,15 @@ export function ExistingThreadSettingsRouteScreen({
       }}
       runtimeMode={threadDraftSettings.runtimeMode ?? selectedThread.runtimeMode}
       onUpdateRuntimeMode={(runtimeMode) => updateComposerDraftSettings(threadKey, { runtimeMode })}
+      compaction={
+        compactTokens === undefined
+          ? undefined
+          : {
+              tokens: compactTokens,
+              compacts: !keepsFullHistory,
+              onChange: (compacts) => setKeepFullHistory(threadKey, !compacts),
+            }
+      }
       onClose={() => navigation.goBack()}
     />
   );

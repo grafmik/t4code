@@ -19,7 +19,6 @@ export function ComposerModelControl(props: {
   readonly prompt: string;
   readonly disabled?: boolean;
   readonly size?: "regular" | "large";
-  readonly iconOnly?: boolean;
   readonly onPress: () => void;
 }) {
   const gt = useGT();
@@ -74,7 +73,7 @@ export function ComposerModelControl(props: {
         )
       }
       label={shortLabel}
-      iconOnly={props.iconOnly}
+      wrapsSuffix
       suffix={
         summary ? (
           <Text

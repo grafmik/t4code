@@ -85,6 +85,10 @@ export function ComposerControlsBar(props: {
   onModelPickerOpenChange: (open: boolean) => void;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
+  /** History the next send compacts first, when it does. */
+  compactBeforeSendTokens: number | null;
+  keepFullHistory: boolean;
+  onToggleKeepFullHistory: () => void;
 }) {
   const {
     environmentId,
@@ -230,6 +234,9 @@ export function ComposerControlsBar(props: {
           runtimeMode={compatibleRuntimeMode}
           runtimeModeOptions={compatibleRuntimeModeOptions}
           onRuntimeModeChange={handleRuntimeModeChange}
+          compactBeforeSendTokens={props.compactBeforeSendTokens}
+          keepFullHistory={props.keepFullHistory}
+          onToggleKeepFullHistory={props.onToggleKeepFullHistory}
         />
       }
       terminalOpen={terminalOpen}

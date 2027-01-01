@@ -105,12 +105,13 @@ import {
   COMPOSER_TRANSITION_DURATION_MS,
   ComposerSurface,
   INLINE_EDITOR_MIN_WIDTH,
+  STACKED_COMPOSER_EXTRA_HEIGHT,
+  composerIsStacked,
   useComposerChrome,
   useCompactComposerEditor,
 } from "../../components/ComposerSurface";
 import { fileRoutePathSegments } from "../files/filePath";
-import { ComposerActionButton, ComposerInlineControl } from "../../components/ComposerToolbar";
-import { formatTokens } from "@t3tools/shared/usageFormat";
+import { ComposerActionButton } from "../../components/ComposerToolbar";
 import { ComposerModelControl } from "../../components/ComposerModelControl";
 import {
   composerStripAttachments,
@@ -164,7 +165,7 @@ import {
   type NavigationWithFinishTransitioning,
 } from "./use-thread-settings-sheet-presentation";
 
-export const COMPOSER_COLLAPSED_CHROME = 60;
+export const COMPOSER_COLLAPSED_CHROME = 60 + STACKED_COMPOSER_EXTRA_HEIGHT;
 export const THREAD_COMPOSER_BOTTOM_GUTTER = COMPOSER_BOTTOM_GUTTER;
 
 const NO_MACHINES: ReadonlyArray<ComposerEnvironmentCandidate> = [];
@@ -188,11 +189,7 @@ export interface ThreadComposerProps {
   readonly reportedModelSelection?: ModelSelection | null;
   readonly hasCompactableConversation: boolean;
   /** Set while the next send compacts the thread first. */
-  readonly compactBeforeSend?: {
-    readonly tokens: number;
-    readonly keepFullHistory: boolean;
-    readonly toggleKeepFullHistory: () => void;
-  } | null;
+  readonly compactBeforeSend?: { readonly tokens: number } | null;
   /** Arms a fresh session for the next message; absent where `/clear` is unavailable. */
   readonly onFreshSession?: () => void;
   readonly onForkLatest?: ForkLatest | undefined;
@@ -328,6 +325,12 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               environmentId: props.environmentId,
               threadId: props.selectedThread.id,
               draftKey: composerDraftKey,
+              ...(props.compactBeforeSend &&
+              props.canOperateThread &&
+              !showResumeAction &&
+              queuedEdit === null
+                ? { compactTokens: props.compactBeforeSend.tokens }
+                : {}),
             } satisfies ExistingThreadSettingsRouteParams),
       );
     },
@@ -677,6 +680,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     bodyText,
     draftMessage.length > 0 || offeredPromptSuggestion !== null,
     Platform.OS === "ios" && isFocused,
+    composerIsStacked(compactRowWidth),
   );
   useAnimatedReaction(
     () => compactEditor.rowHeight.get(),
@@ -941,8 +945,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   ) : null;
 
   const modelControl = (
-    // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
-    <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
+    <View className="min-w-0 shrink">
       <ComposerModelControl
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
@@ -950,37 +953,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         provider={selectedProviderStatus?.driver}
         reportedSelection={props.reportedModelSelection}
         prompt={draftMessage}
-        iconOnly={!compactEditor.isExpanded}
         onPress={openSettings}
       />
     </View>
   );
-
-  const compactBeforeSend =
-    props.compactBeforeSend && !showResumeAction && queuedEdit === null
-      ? props.compactBeforeSend
-      : null;
-  const compactTokens = compactBeforeSend ? formatTokens(compactBeforeSend.tokens) : null;
-  const compactControl =
-    compactBeforeSend && compactTokens !== null ? (
-      <ComposerInlineControl
-        size={usesLargeControls ? "large" : "regular"}
-        icon="arrow.down.right.and.arrow.up.left"
-        label={compactTokens}
-        selected={!compactBeforeSend.keepFullHistory}
-        showChevron={false}
-        disabled={!props.canOperateThread}
-        accessibilityLabel={
-          compactBeforeSend.keepFullHistory
-            ? gt`Next send keeps all ${{ tokens: compactTokens }} tokens of history`
-            : gt`Next send compacts ${{ tokens: compactTokens }} tokens of history first`
-        }
-        accessibilityHint={
-          compactBeforeSend.keepFullHistory ? gt`Compacts first` : gt`Keeps the full history`
-        }
-        onPress={compactBeforeSend.toggleKeepFullHistory}
-      />
-    ) : null;
 
   return (
     <Animated.View
@@ -1151,9 +1127,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                 style={[
                   {
                     minWidth:
-                      compactEditor.isExpanded ||
-                      stripAttachments.length > 0 ||
-                      compactControl !== null
+                      compactEditor.isExpanded || stripAttachments.length > 0
                         ? 0
                         : INLINE_EDITOR_MIN_WIDTH,
                   },
@@ -1351,7 +1325,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   className="min-w-0 shrink flex-row items-center"
                   entering={compactEditor.toolbarControlsEntering}
                 >
-                  {compactControl}
                   {modelControl}
                 </Animated.View>
                 <ComposerDictationButton

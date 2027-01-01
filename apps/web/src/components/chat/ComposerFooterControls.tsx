@@ -230,9 +230,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
   onInterrupt: () => void;
   stopRef: React.Ref<ComposerStopHandle | null>;
   compactBeforeSendTokens: number | null;
-  hideCompactToggle: boolean;
   keepFullHistory: boolean;
-  onToggleKeepFullHistory: () => void;
 }) {
   return (
     <>
@@ -263,9 +261,7 @@ export const ComposerFooterPrimaryActions = memo(function ComposerFooterPrimaryA
         onInterrupt={props.onInterrupt}
         stopRef={props.stopRef}
         compactBeforeSendTokens={props.compactBeforeSendTokens}
-        hideCompactToggle={props.hideCompactToggle}
         keepFullHistory={props.keepFullHistory}
-        onToggleKeepFullHistory={props.onToggleKeepFullHistory}
       >
         {props.children}
       </ComposerPrimaryActions>

@@ -93,7 +93,12 @@ import { useIsSplitExpanded } from "../../navigation/splitView.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
 import { useIOSChromePosture, usesLargeIOSComposerControls } from "../../ui/chromePosture.ts";
 
-import { openModelPicker, useModelSummary, useThreadPicks } from "../modelPicker/ModelPicker.tsx";
+import {
+  openModelPicker,
+  type PendingCompaction,
+  useModelSummary,
+  useThreadPicks,
+} from "../modelPicker/ModelPicker.tsx";
 import {
   buildModelOptions,
   findModelOption,
@@ -186,7 +191,7 @@ import {
   goToCitedMessage,
   openAssistantCitationSheet,
 } from "./AssistantCitationSheet.tsx";
-import { CompactBeforeSendControl, useCompactBeforeSend } from "./CompactBeforeSend.tsx";
+import { useCompactBeforeSend } from "./CompactBeforeSend.tsx";
 import { composerChips } from "./composerChips.ts";
 import { nextComposerTextSize } from "./composerTextSize.logic.ts";
 import {
@@ -226,8 +231,12 @@ const LINE_HEIGHT = 23;
 const TEXT_INSET = (BUTTON - LINE_HEIGHT) / 2;
 // Narrower than a few characters, the inline slot cannot tell a wrapped draft from a squeezed one.
 const MIN_MEASURABLE_WIDTH = 3 * FONT_SIZE;
+// apps/mobile's composerIsStacked: a narrower row cannot hold a comfortable draft beside the
+// model's name and effort, so the controls stay under the draft, even while it is empty.
+const ONE_ROW_COMPOSER_MIN_WIDTH = 600;
 // An expanded draft's text clears the pill's rounded edge.
 const EXPANDED_TEXT_INSET = 14;
+const PILL_MARGIN = 12;
 const EDITOR_FILL_LAYOUT = { flex: 1 } as const;
 
 type Selection = { readonly start: number; readonly end: number };
@@ -497,15 +506,17 @@ function ComposerNotice(props: {
   );
 }
 
-/** The model the next message runs on; opens the picker. Spelled out only on a multi-line draft. */
-function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compact: boolean }) {
+/** The model the next message runs on; opens the picker. */
+function ModelChip(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly compaction: PendingCompaction | null;
+}) {
   const theme = useTheme();
   const summary = useModelSummary(props.threadRef);
   const title = summary.effortLabel ? `${summary.label} · ${summary.effortLabel}` : summary.label;
   return (
     <Pressable
-      onPress={() => openModelPicker(props.threadRef)}
-      accessibilityTitle={props.compact ? title : undefined}
+      onPress={() => openModelPicker(props.threadRef, props.compaction)}
       layout={{
         flexDirection: "row",
         alignItems: "center",
@@ -513,26 +524,23 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
         height: BUTTON,
         paddingLeft: 6,
         paddingRight: 6,
-        // Only the spelled-out label truncates; shrinking the icon-only chip would clip it.
-        flexShrink: props.compact ? 0 : 1,
+        flexShrink: 1,
         minWidth: 0,
       }}
     >
       {summary.driver === null ? null : (
         <ProviderIcon driver={summary.driver} iconUrl={summary.iconUrl} size={16} />
       )}
-      {props.compact ? null : (
-        <Text
-          fontSize={13}
-          color={theme.foreground}
-          numberOfLines={1}
-          iosRenderer="core-text"
-          ellipsizeMode="tail"
-          layout={{ flexShrink: 1 }}
-        >
-          {title}
-        </Text>
-      )}
+      <Text
+        fontSize={13}
+        color={theme.foreground}
+        numberOfLines={2}
+        iosRenderer="label"
+        ellipsizeMode="tail"
+        layout={{ flexShrink: 1 }}
+      >
+        {title}
+      </Text>
       <Icon name="chevron.down" size={10} color={theme.secondary} />
     </Pressable>
   );
@@ -1596,7 +1604,9 @@ export const Composer = memo(function Composer(props: {
       ? (props.run?.promptSuggestion?.text ?? null)
       : null;
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
-  const expanded = textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null);
+  const expanded =
+    sides.contentWidth - 2 * PILL_MARGIN < ONE_ROW_COMPOSER_MIN_WIDTH ||
+    (textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null));
   const suggestionHint = m(msg("Space to use"));
   // A new offer is sized from a native measure before it draws. The editor's own report lands
   // frames later, so the offer would wrap in the one-row composer, then grow and shrink.
@@ -1790,20 +1800,11 @@ export const Composer = memo(function Composer(props: {
       }
     />
   );
-  const compactControl =
-    compaction.tokens === null ? null : (
-      <CompactBeforeSendControl
-        composerKey={composerKey}
-        tokens={compaction.tokens}
-        keepFullHistory={compaction.keepFullHistory}
-        enabled={canOperate}
-      />
-    );
+  const pendingCompaction =
+    canOperate && compaction.tokens !== null ? { composerKey, tokens: compaction.tokens } : null;
   const trailingControls = (
     <>
-      {compactControl}
-      {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
-      <ModelChip threadRef={props.threadRef} compact={!expanded} />
+      <ModelChip threadRef={props.threadRef} compaction={pendingCompaction} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
       {dictation.isAvailable || dictating ? (
         <RoundButton
@@ -1864,8 +1865,8 @@ export const Composer = memo(function Composer(props: {
   const outerLayout = useMemo(
     () => ({
       position: "absolute" as const,
-      left: sides.left + 12,
-      right: sides.right + 12,
+      left: sides.left + PILL_MARGIN,
+      right: sides.right + PILL_MARGIN,
       bottom: composerBottom,
       gap: 6,
     }),
@@ -1881,12 +1882,12 @@ export const Composer = memo(function Composer(props: {
     }),
     [minHeight, rowPadding, rowPaddingVertical],
   );
-  const hasCompactAttachments = attachments.length > 0 || compactControl !== null;
+  const hasCompactAttachments = attachments.length > 0;
   const textLayout = useMemo(
     () => ({
       flex: 1,
       // apps/mobile's INLINE_EDITOR_MIN_WIDTH: the draft keeps its share of the
-      // one-row composer unless attachments or the compaction control need it.
+      // one-row composer unless attachments need it.
       minWidth: expanded || hasCompactAttachments ? 0 : ("40%" as const),
       height: editorHeight,
       // apps/mobile's inline editor starts 4 pt after the attach button.
@@ -1985,7 +1986,7 @@ export const Composer = memo(function Composer(props: {
       ) : null}
       {modelUnavailable ? (
         <Pressable
-          onPress={() => openModelPicker(props.threadRef)}
+          onPress={() => openModelPicker(props.threadRef, pendingCompaction)}
           layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 4, paddingBottom: 4 }}
         >
           <Text fontSize={13} fontWeight="medium" color={theme.primaryText}>

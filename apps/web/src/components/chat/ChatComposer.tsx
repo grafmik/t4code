@@ -3548,6 +3548,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         onModelPickerOpenChange={setIsComposerModelPickerOpen}
         modelPickerIconClassName={composerProviderState.modelPickerIconClassName}
         getModelDisabledReason={getModelDisabledReason}
+        compactBeforeSendTokens={
+          canOperateThread && !showResumeAction && !isEditingQueuedMessage
+            ? props.resumeCompactionTokens
+            : null
+        }
+        keepFullHistory={props.keepFullHistory}
+        onToggleKeepFullHistory={props.onToggleKeepFullHistory}
       />
     </RuntimeModeLimitsTargetContext>
   );
@@ -5583,9 +5590,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onInterrupt={handleInterruptPrimaryActionStable}
                     stopRef={footerStopRef}
                     compactBeforeSendTokens={props.resumeCompactionTokens}
-                    hideCompactToggle={false}
                     keepFullHistory={props.keepFullHistory}
-                    onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
                     {speechControls}
                     <VoiceInputSetup

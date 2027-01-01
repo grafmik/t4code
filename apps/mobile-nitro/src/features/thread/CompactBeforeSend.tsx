@@ -3,16 +3,11 @@ import { compactBeforeSendTokens } from "@t3tools/client-runtime/state/context-w
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ServerConfig } from "@t3tools/contracts/server";
-import { formatTokens } from "@t3tools/shared/usageFormat";
 import * as Atom from "effect/reactivity/Atom";
-import { Text } from "nitro-ui-renderer";
 
-import { keepFullHistoryAtom, setKeepFullHistory } from "../../state/composerDrafts.ts";
+import { keepFullHistoryAtom } from "../../state/composerDrafts.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentThreadDetails } from "../../state/threads.ts";
-import { Icon } from "../../ui/Icon.tsx";
-import { Pressable } from "../../ui/Pressable.tsx";
-import { useTheme } from "../../ui/theme.ts";
 import { useNowMinuteMs } from "../usage/UsageLimits.tsx";
 
 const NO_THREAD = Atom.make(null);
@@ -83,43 +78,4 @@ export function useCompactBeforeSend(
         new Date().toISOString(),
       ) !== null,
   };
-}
-
-/** apps/mobile's compact control by the model chip: highlighted while the next send compacts. */
-export function CompactBeforeSendControl(props: {
-  readonly composerKey: string;
-  readonly tokens: number;
-  readonly keepFullHistory: boolean;
-  readonly enabled: boolean;
-}) {
-  const theme = useTheme();
-  const label = formatTokens(props.tokens);
-  const compacts = !props.keepFullHistory;
-  const color = compacts ? theme.foreground : theme.muted;
-  return (
-    <Pressable
-      onPress={() => {
-        if (props.enabled) setKeepFullHistory(props.composerKey, compacts);
-      }}
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 5,
-        height: 40,
-        paddingLeft: 6,
-        paddingRight: 6,
-        flexShrink: 0,
-      }}
-      style={{ opacity: props.enabled ? 1 : 0.45 }}
-    >
-      <Icon
-        name="arrow.down.right.and.arrow.up.left"
-        size={14}
-        color={compacts ? theme.foreground : theme.iconSubtle}
-      />
-      <Text fontSize={13} fontWeight="medium" color={color} numberOfLines={1} iosRenderer="label">
-        {label}
-      </Text>
-    </Pressable>
-  );
 }

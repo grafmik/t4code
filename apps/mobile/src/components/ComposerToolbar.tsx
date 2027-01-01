@@ -13,8 +13,6 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
-
 import { cn } from "../lib/cn";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
@@ -23,7 +21,6 @@ import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 const COMPOSER_TOOLBAR_GAP = 8;
 const COMPOSER_TOOLBAR_FADE_WIDTH = 18;
 const COMPOSER_TOOLBAR_SCROLL_EPSILON = 4;
-const INLINE_CONTROL_LABEL_ENTERING = FadeIn.duration(160);
 export function ComposerInlineControl(props: {
   readonly size?: "regular" | "large";
   readonly accessibilityHint?: string;
@@ -37,8 +34,8 @@ export function ComposerInlineControl(props: {
   readonly label: string;
   /** Gives up its room before the label does. */
   readonly suffix?: ReactNode;
-  /** Show only the icon and chevron; the label still names the control for accessibility. */
-  readonly iconOnly?: boolean;
+  /** Move the suffix under a label it does not fit beside, instead of shortening both. */
+  readonly wrapsSuffix?: boolean;
   readonly maxWidth?: ViewStyle["maxWidth"];
   readonly onPress?: () => void;
   readonly selected?: boolean;
@@ -47,17 +44,9 @@ export function ComposerInlineControl(props: {
   readonly showChevron?: boolean;
 }) {
   const { scale, smallIconSize } = useAndroidControlSizing();
-  const reducedMotion = useReducedMotion();
-  // Keep the picker anchored to its parent while the editor changes height.
-  const animatesLabel = props.iconOnly !== undefined;
   const iconSize = props.size === "large" ? 20 : smallIconSize;
   return (
-    <Animated.View
-      style={{
-        maxWidth: props.maxWidth ?? 190,
-        overflow: animatesLabel ? "hidden" : undefined,
-      }}
-    >
+    <View style={{ maxWidth: props.maxWidth ?? 190 }}>
       <Pressable
         accessibilityLabel={props.accessibilityLabel ?? props.label}
         accessibilityHint={props.accessibilityHint}
@@ -71,10 +60,10 @@ export function ComposerInlineControl(props: {
         style={{ opacity: props.disabled ? 0.45 : 1 }}
       >
         {props.renderIcon ? (
-          // minWidth, not width: an account tab beside the logo makes the icon wider.
+          // Minimums: the account name beside the logo is wider, and its line taller, than the icon.
           <View
             className="shrink-0 items-center justify-center"
-            style={{ minWidth: iconSize, height: iconSize }}
+            style={{ minWidth: iconSize, minHeight: iconSize }}
           >
             {props.renderIcon(iconSize)}
           </View>
@@ -92,31 +81,32 @@ export function ComposerInlineControl(props: {
             type="monochrome"
           />
         ) : null}
-        {props.iconOnly ? null : (
-          <Animated.View
-            className="shrink"
-            entering={animatesLabel && !reducedMotion ? INLINE_CONTROL_LABEL_ENTERING : undefined}
+        <View
+          className={cn(
+            "min-w-0 shrink flex-row items-center gap-x-2",
+            props.wrapsSuffix && "flex-wrap",
+          )}
+        >
+          <Text
+            className={cn(
+              "shrink",
+              props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
+              props.tone === "warning"
+                ? "text-warning-foreground"
+                : props.emphasized || props.selected
+                  ? "text-foreground"
+                  : "text-foreground-muted",
+            )}
+            numberOfLines={1}
           >
-            <Text
-              className={cn(
-                props.size === "large" ? "text-base font-t3-medium" : "text-sm font-t3-medium",
-                props.tone === "warning"
-                  ? "text-warning-foreground"
-                  : props.emphasized || props.selected
-                    ? "text-foreground"
-                    : "text-foreground-muted",
-              )}
-              numberOfLines={1}
-            >
-              {props.label}
-            </Text>
-          </Animated.View>
-        )}
-        {!props.iconOnly && props.suffix ? (
-          <View className="min-w-0" style={{ flexShrink: 100 }}>
-            {props.suffix}
-          </View>
-        ) : null}
+            {props.label}
+          </Text>
+          {props.suffix ? (
+            <View className="min-w-0" style={{ flexShrink: 100 }}>
+              {props.suffix}
+            </View>
+          ) : null}
+        </View>
         {props.showChevron === false ? null : (
           <SymbolView
             name={props.chevronDirection === "right" ? "chevron.right" : "chevron.down"}
@@ -128,7 +118,7 @@ export function ComposerInlineControl(props: {
           />
         )}
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 

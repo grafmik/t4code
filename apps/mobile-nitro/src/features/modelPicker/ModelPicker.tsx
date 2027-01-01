@@ -27,6 +27,7 @@ import {
   resolveModelFavoriteSlug,
   resolveModelPreferences,
 } from "@t3tools/shared/serverSettings";
+import { formatTokens } from "@t3tools/shared/usageFormat";
 import { T3UIKit } from "app-t3uikit";
 import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
@@ -53,6 +54,7 @@ import {
 
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { useViewControllerSize } from "../../navigation/createSheetStackNavigator.tsx";
+import { keepFullHistoryAtom, setKeepFullHistory } from "../../state/composerDrafts.ts";
 import type { Preferences } from "../../state/preferences.logic.ts";
 import { preferencesAtom, readPreferences } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
@@ -89,6 +91,9 @@ import {
 import { ProviderIcon } from "./ProviderIcon.tsx";
 
 type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
+/** The history the next send of the composer `composerKey` compacts first. */
+export type PendingCompaction = { readonly composerKey: string; readonly tokens: number };
+type ThreadTarget = ThreadRef & { readonly compaction: PendingCompaction | null };
 export type DraftModelPickerTarget = {
   readonly kind: "draft";
   readonly environmentId: EnvironmentId;
@@ -98,7 +103,7 @@ export type DraftModelPickerTarget = {
   readonly onSelectModel: (selection: ModelSelection) => void;
   readonly onUpdateRuntimeMode: (runtimeMode: RuntimeMode) => void;
 };
-type PickerTarget = ThreadRef | DraftModelPickerTarget;
+type PickerTarget = ThreadTarget | DraftModelPickerTarget;
 type Rail = "favorites" | string;
 
 function isDraftTarget(target: PickerTarget | null): target is DraftModelPickerTarget {
@@ -223,6 +228,7 @@ type PickerActions = {
   readonly toggleFavorite: (option: ModelOption) => void;
   readonly setOption: (id: string, value: string | boolean) => void;
   readonly setRuntimeMode: (mode: RuntimeMode) => void;
+  readonly setCompacts: (compacts: boolean) => void;
 };
 
 type OptionsState = {
@@ -232,6 +238,8 @@ type OptionsState = {
   readonly runtimeModes: ReadonlyArray<{ readonly mode: RuntimeMode; readonly label: string }>;
   readonly currentModelLabel: string | null;
   readonly showModelSubtitle: boolean;
+  /** The history the next send compacts first, and whether it still will. */
+  readonly compaction: { readonly tokens: number; readonly compacts: boolean } | null;
 };
 
 const ActionsContext = createContext<React.RefObject<PickerActions> | null>(null);
@@ -516,7 +524,7 @@ function OptionToggleRow(props: {
       <Text
         fontSize={16}
         color={theme.foreground}
-        numberOfLines={1}
+        numberOfLines={3}
         iosRenderer="label"
         layout={{ flexShrink: 1 }}
       >
@@ -582,6 +590,20 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
         ),
       });
     }
+  }
+  if (state.compaction !== null) {
+    rows.push({
+      key: "compaction",
+      node: (
+        <OptionToggleRow
+          label={m(
+            msg`Compact ${{ tokens: formatTokens(state.compaction.tokens) }} tokens of history before sending`,
+          )}
+          value={state.compaction.compacts}
+          onChange={(compacts) => actions?.current.setCompacts(compacts)}
+        />
+      ),
+    });
   }
   rows.push({
     key: "runtime",
@@ -698,6 +720,8 @@ function ModelPickerContent() {
   const selection = draftTarget ? draftTarget.selection : threadPicks.selection;
   const current = draftTarget ? draftCurrent : threadPicks.current;
   const runtimeMode = draftTarget ? draftTarget.runtimeMode : threadPicks.runtimeMode;
+  const compaction = threadTarget?.compaction ?? null;
+  const keepsFullHistory = useAtomValue(keepFullHistoryAtom(compaction?.composerKey ?? ""));
 
   const favorites = resolveModelPreferences(config?.settings ?? DEFAULT_SERVER_SETTINGS).favorites;
   const providers = config?.providers ?? [];
@@ -762,6 +786,7 @@ function ModelPickerContent() {
     toggleFavorite: () => {},
     setOption: () => {},
     setRuntimeMode: () => {},
+    setCompacts: () => {},
   });
   useLayoutEffect(() => {
     const applySelection = (next: ModelSelection) => {
@@ -829,6 +854,9 @@ function ModelPickerContent() {
         }
         setComposerRuntimeMode(target, mode);
       },
+      setCompacts: (compacts) => {
+        if (compaction) setKeepFullHistory(compaction.composerKey, !compacts);
+      },
     };
   });
 
@@ -885,6 +913,7 @@ function ModelPickerContent() {
     currentInVisibleRail ? "1" : "0",
     runtimeMode,
     runtimeModes.map((choice) => choice.mode).join(","),
+    compaction === null ? "" : `${compaction.tokens}:${keepsFullHistory ? "keep" : "compact"}`,
     descriptors
       .map((item) => `${item.id}=${String(getProviderOptionCurrentValue(item, selection) ?? "")}`)
       .join("|"),
@@ -899,6 +928,8 @@ function ModelPickerContent() {
     runtimeModes,
     currentModelLabel: current?.shortName ?? selection?.model ?? null,
     showModelSubtitle: !currentInVisibleRail,
+    compaction:
+      compaction === null ? null : { tokens: compaction.tokens, compacts: !keepsFullHistory },
   };
 
   const railItems = [
@@ -1147,9 +1178,13 @@ function presentModelSheet(target: PickerTarget): void {
   );
 }
 
-/** Opens the native model sheet for `ref`. Its React root is created once and reused. */
-export function openModelPicker(ref: ThreadRef): void {
-  presentModelSheet(ref);
+/**
+ * Opens the native model sheet for `ref`. Its React root is created once and reused.
+ * With a `compaction`, the sheet offers to keep the full history instead.
+ */
+export function openModelPicker(ref: ThreadRef, compaction: PendingCompaction | null = null): void {
+  const { environmentId, threadId } = ref;
+  presentModelSheet({ environmentId, threadId, compaction });
 }
 
 /** Opens the native model sheet for an external draft (e.g. a scheduled task). */

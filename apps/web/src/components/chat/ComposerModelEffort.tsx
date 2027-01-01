@@ -10,10 +10,18 @@ import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { mSource, msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, ChevronRightIcon, ChevronUpIcon, WorkflowIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  ChevronUpIcon,
+  Minimize2Icon,
+  WorkflowIcon,
+} from "lucide-react";
 import { type KeyboardEvent, type ReactNode, use, useRef, useState } from "react";
 
+import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
+import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { cn } from "~/lib/utils";
 import {
@@ -691,6 +699,47 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   );
 }
 
+/** Whether the next send summarizes the history first, for a thread whose prompt cache expired. */
+function CompactControl(props: {
+  tokens: number;
+  keepFullHistory: boolean;
+  onToggleKeepFullHistory: () => void;
+}) {
+  const gt = useGT();
+  const tokens = formatContextWindowTokens(props.tokens, useFormattingLocale());
+  return (
+    <div className="flex rounded-lg bg-input/40 p-0.5">
+      <SharedTooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-pressed={!props.keepFullHistory}
+            data-checked={!props.keepFullHistory || undefined}
+            aria-label={gt`Compact ${{ tokens }} tokens of history before sending`}
+            className={FOOTER_SEGMENT}
+            onClick={props.onToggleKeepFullHistory}
+          />
+        }
+        label={
+          <>
+            <div>
+              {props.keepFullHistory
+                ? gt`Next send keeps all ${{ tokens }} tokens.`
+                : gt`Next send compacts ${{ tokens }} tokens first.`}
+            </div>
+            <div>
+              {props.keepFullHistory ? gt`Click to compact first` : gt`Click to keep full history`}
+            </div>
+          </>
+        }
+      >
+        <Minimize2Icon aria-hidden="true" className="size-3" />
+        {gt({ context: "verb, compact history before sending" })`Compact`} {tokens}
+      </SharedTooltipTrigger>
+    </div>
+  );
+}
+
 /** Permissions change rarely, so the footer names the mode and nests the choice in a menu. */
 function PermissionsMenu(props: {
   runtimeMode: RuntimeMode;
@@ -765,11 +814,22 @@ export function ComposerPickerFooter(props: {
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
+  /** History the next send compacts first, when it does. */
+  compactBeforeSendTokens: number | null;
+  keepFullHistory: boolean;
+  onToggleKeepFullHistory: () => void;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border/70 bg-muted/40 px-3 py-2">
       {props.traits ? <SpeedControl traits={props.traits} /> : null}
       {props.traits ? <UltracodeControl traits={props.traits} /> : null}
+      {props.compactBeforeSendTokens !== null ? (
+        <CompactControl
+          tokens={props.compactBeforeSendTokens}
+          keepFullHistory={props.keepFullHistory}
+          onToggleKeepFullHistory={props.onToggleKeepFullHistory}
+        />
+      ) : null}
       <PermissionsMenu
         runtimeMode={props.runtimeMode}
         options={props.runtimeModeOptions}

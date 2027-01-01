@@ -161,7 +161,12 @@ const fullHistoryThreadKeysAtom = Atom.make<Readonly<Record<string, true>>>({}).
   Atom.keepAlive,
 );
 
-function setKeepFullHistory(threadKey: string, keep: boolean) {
+/** Whether the next send into the thread keeps its full history instead of compacting it first. */
+export function useKeepFullHistory(threadKey: string): boolean {
+  return useAtomValue(fullHistoryThreadKeysAtom, (keys) => keys[threadKey] === true);
+}
+
+export function setKeepFullHistory(threadKey: string, keep: boolean) {
   const { [threadKey]: kept, ...rest } = appAtomRegistry.get(fullHistoryThreadKeysAtom);
   if ((kept === true) === keep) return;
   appAtomRegistry.set(fullHistoryThreadKeysAtom, keep ? { ...rest, [threadKey]: true } : rest);
