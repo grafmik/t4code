@@ -345,7 +345,7 @@ export function ProviderInstanceDetail({
   return (
     <>
       <header className="flex items-center gap-3 px-3 sm:px-4">
-        <ProviderTitleIcon instance={instance} />
+        <ProviderTitleIcon instance={instance} provider={provider} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h2 dir="auto" className="truncate text-base font-semibold text-foreground">

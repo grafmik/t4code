@@ -2510,6 +2510,7 @@ function renderFeedEntry(
         waitingOnSubagents={entry.waitingOnSubagents}
         providerStartingLabel={entry.providerStartingLabel}
         providerStartingDriver={entry.providerStartingDriver}
+        providerStartingIconUrl={entry.providerStartingIconUrl}
         streamingSource={entry.streamingSource}
       />
     );

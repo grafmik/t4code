@@ -61,6 +61,7 @@
     "./providerInstance": "./src/providerInstance.ts",
     "./providerPolicy": "./src/providerPolicy.ts",
     "./providerRuntime": "./src/providerRuntime.ts",
+    "./providerServiceLogo": "./src/providerServiceLogo.ts",
     "./providerSetup": "./src/providerSetup.ts",
     "./providerUsageLimits": "./src/providerUsageLimits.ts",
     "./pullRequest": "./src/pullRequest.ts",

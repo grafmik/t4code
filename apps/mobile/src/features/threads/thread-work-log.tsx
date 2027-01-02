@@ -1995,6 +1995,7 @@ export function ThreadThinkingRow(props: {
   readonly providerStartingLabel?: string | undefined;
   /** The starting provider, whose logo replaces the thinking icon. */
   readonly providerStartingDriver?: string | undefined;
+  readonly providerStartingIconUrl?: string | undefined;
   readonly streamingSource?: ThreadFeedStreamingTextSource | undefined;
 }) {
   const gt = useGT();
@@ -2023,7 +2024,7 @@ export function ThreadThinkingRow(props: {
         iconNode={
           driver === undefined ? undefined : (
             <View style={{ opacity: 0.7 }}>
-              <ProviderIcon provider={driver} size={14} />
+              <ProviderIcon provider={driver} iconUrl={props.providerStartingIconUrl} size={14} />
             </View>
           )
         }

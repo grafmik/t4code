@@ -121,6 +121,7 @@ export interface ThreadRunSummary {
   readonly providerStarting?: {
     readonly instanceId: ProviderInstanceId;
     readonly driver: ProviderDriverKind;
+    readonly iconUrl?: string;
   };
   readonly sourcePlanRef?: {
     readonly threadId: ThreadId;

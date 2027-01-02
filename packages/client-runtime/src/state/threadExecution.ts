@@ -157,7 +157,7 @@ function providerStartingPhase(phase: string | undefined, provider: string) {
 
 /** The instances a client knows, so a run names its provider before the provider session exists. */
 export type ProviderDrivers = ReadonlyArray<
-  Pick<ServerProvider, "instanceId" | "driver" | "displayName">
+  Pick<ServerProvider, "instanceId" | "driver" | "displayName" | "iconUrl">
 >;
 
 /** A provider that has not produced output yet: its logo, and the step it reports. */
@@ -165,6 +165,7 @@ export function presentProviderStarting(input: {
   readonly instanceId: ProviderInstanceId;
   readonly driver: ProviderDriverKind | undefined;
   readonly displayName?: string | undefined;
+  readonly iconUrl?: string | undefined;
   readonly phase?: string | undefined;
 }): Pick<
   ThreadRunSummary,
@@ -182,7 +183,13 @@ export function presentProviderStarting(input: {
     providerStartingLabelMsg: label,
     ...(input.driver === undefined
       ? {}
-      : { providerStarting: { instanceId: input.instanceId, driver: input.driver } }),
+      : {
+          providerStarting: {
+            instanceId: input.instanceId,
+            driver: input.driver,
+            ...(input.iconUrl === undefined ? {} : { iconUrl: input.iconUrl }),
+          },
+        }),
   };
 }
 
@@ -208,6 +215,7 @@ function providerStarting(
     instanceId: run.providerInstanceId,
     driver: session?.driver ?? provider?.driver,
     displayName: provider?.displayName,
+    iconUrl: provider?.iconUrl,
     phase,
   });
 }

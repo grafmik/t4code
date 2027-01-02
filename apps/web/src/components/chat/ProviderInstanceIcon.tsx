@@ -7,6 +7,7 @@ import {
   providerInstanceInitials,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
+import { resolveServiceIcon } from "@t3tools/client-runtime/provider-clients";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   AnthropicIcon,
@@ -109,6 +110,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   displayName: string;
   accentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
+  /** The snapshot's `iconUrl`: a registry agent's icon, or the logo of the service it serves. */
   acpRegistryIconUrl?: string | undefined;
   showBadge?: boolean;
   badgeText?: string | undefined;
@@ -127,7 +129,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   indicatorBackground?: string;
 }) {
   const Icon = PROVIDER_ICON_BY_PROVIDER[props.driverKind] ?? null;
-  const packageIcon = providerClients.get(props.driverKind)?.icon;
+  const packageIcon =
+    resolveServiceIcon(props.acpRegistryIconUrl) ?? providerClients.get(props.driverKind)?.icon;
   const indicatorBackground = props.indicatorBackground ?? "var(--card)";
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const accentStyle = accentColor

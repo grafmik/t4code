@@ -12,6 +12,7 @@ import {
   elevenLabsIcon,
   getProviderClient,
   openRouterIcon,
+  resolveServiceIcon,
   xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
 
@@ -102,13 +103,14 @@ export function ProviderIcon(props: ProviderIconProps) {
   }
 
   const packageIcon =
-    props.provider === "openrouter"
+    resolveServiceIcon(props.iconUrl) ??
+    (props.provider === "openrouter"
       ? openRouterIcon
       : props.provider === "xai" || props.provider === "grok"
         ? xaiIcon
         : props.provider === "elevenlabs"
           ? elevenLabsIcon
-          : getProviderClient(props.provider)?.icon;
+          : getProviderClient(props.provider)?.icon);
   if (packageIcon) {
     const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
       isDarkMode ? fill.dark : fill.light;

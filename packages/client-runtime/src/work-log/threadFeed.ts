@@ -334,6 +334,7 @@ type ThreadFeedEntryContent =
       readonly providerStartingLabel?: string;
       /** The starting provider's driver, whose logo replaces the thinking icon. */
       readonly providerStartingDriver?: string;
+      readonly providerStartingIconUrl?: string;
       readonly streamingSource?: ThreadFeedStreamingTextSource;
     };
 
@@ -345,7 +346,7 @@ export interface ThreadFeedLatestRun {
   readonly turnEnded?: boolean;
   readonly providerStartingLabel?: string;
   readonly providerStartingLabelMsg?: string | Msg;
-  readonly providerStarting?: { readonly driver: string };
+  readonly providerStarting?: { readonly driver: string; readonly iconUrl?: string };
 }
 
 /** Long Android headers can ANR despite one-line display; cap labels only, preserving expanded and copied text. */
@@ -2028,7 +2029,8 @@ function latestRunsEqual(left: ThreadFeedLatestRun | null, right: ThreadFeedLate
       left.turnEnded === right.turnEnded &&
       // The English label stands for its message, which is a new object on every derivation.
       left.providerStartingLabel === right.providerStartingLabel &&
-      left.providerStarting?.driver === right.providerStarting?.driver)
+      left.providerStarting?.driver === right.providerStarting?.driver &&
+      left.providerStarting?.iconUrl === right.providerStarting?.iconUrl)
   );
 }
 
@@ -2844,7 +2846,7 @@ export function deriveThreadFeedPresentation(
           waitingOn > 0 ? waitingOnSubagentsLabel(waitingOn, resolve) : (zenPreview?.line ?? null),
           waitingOn > 0,
           providerStartingLabel,
-          latestRun?.providerStarting?.driver,
+          latestRun?.providerStarting,
           zenPreview?.streamingSource,
         ),
       );
@@ -2986,7 +2988,7 @@ function thinkingRow(
   label: string | null,
   waitingOnSubagents: boolean,
   providerStartingLabel: string | undefined,
-  providerStartingDriver: string | undefined,
+  providerStarting: ThreadFeedLatestRun["providerStarting"],
   streamingSource?: ThreadFeedStreamingTextSource,
 ) {
   if (
@@ -2995,7 +2997,8 @@ function thinkingRow(
     (cachedThinkingRow.label ?? null) !== label ||
     (cachedThinkingRow.waitingOnSubagents ?? false) !== waitingOnSubagents ||
     cachedThinkingRow.providerStartingLabel !== providerStartingLabel ||
-    cachedThinkingRow.providerStartingDriver !== providerStartingDriver ||
+    cachedThinkingRow.providerStartingDriver !== providerStarting?.driver ||
+    cachedThinkingRow.providerStartingIconUrl !== providerStarting?.iconUrl ||
     cachedThinkingRow.streamingSource?.type !== streamingSource?.type ||
     cachedThinkingRow.streamingSource?.itemId !== streamingSource?.itemId
   ) {
@@ -3007,9 +3010,14 @@ function thinkingRow(
       ...(label === null ? {} : { label }),
       ...(waitingOnSubagents ? { waitingOnSubagents: true as const } : {}),
       ...(providerStartingLabel === undefined ? {} : { providerStartingLabel }),
-      ...(providerStartingLabel === undefined || providerStartingDriver === undefined
+      ...(providerStartingLabel === undefined || providerStarting === undefined
         ? {}
-        : { providerStartingDriver }),
+        : {
+            providerStartingDriver: providerStarting.driver,
+            ...(providerStarting.iconUrl === undefined
+              ? {}
+              : { providerStartingIconUrl: providerStarting.iconUrl }),
+          }),
       ...(streamingSource === undefined ? {} : { streamingSource }),
     };
   }

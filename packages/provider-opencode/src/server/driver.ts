@@ -1,5 +1,6 @@
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { serviceLogoForInstance } from "@t3tools/contracts/providerServiceLogo";
 import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { settingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
 import { OpenCodeSettings } from "../settings.ts";
@@ -303,6 +304,7 @@ export const OpenCodeDriver: ProviderDriver<
       driverKind: DRIVER_KIND,
       displayName,
       accentColor,
+      iconUrl: serviceLogoForInstance(instanceId),
       continuationGroupKey: continuationIdentity.continuationKey,
     });
     const effectiveConfig = {
