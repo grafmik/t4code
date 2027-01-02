@@ -17,6 +17,8 @@ import grokLight from "./grok-light.svg";
 import grokDark from "./grok-dark.svg";
 import kiroLight from "./kiro-light.svg";
 import kiroDark from "./kiro-dark.svg";
+import localLight from "./local-light.svg";
+import localDark from "./local-dark.svg";
 import museLight from "./muse-light.svg";
 import museDark from "./muse-dark.svg";
 import opencodeLight from "./opencode-light.svg";
@@ -38,6 +40,7 @@ export const providerIcons: Record<string, { light: ImageLoader; dark: ImageLoad
   githubCopilot: { light: githubCopilotLight, dark: githubCopilotDark },
   grok: { light: grokLight, dark: grokDark },
   kiro: { light: kiroLight, dark: kiroDark },
+  local: { light: localLight, dark: localDark },
   muse: { light: museLight, dark: museDark },
   opencode: { light: opencodeLight, dark: opencodeDark },
   openrouter: { light: openrouterLight, dark: openrouterDark },
