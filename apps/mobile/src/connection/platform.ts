@@ -22,7 +22,7 @@ import { authClientMetadata } from "../lib/authClientMetadata";
 import * as Runtime from "../lib/runtime";
 import * as MobileStorage from "../persistence/mobile-storage";
 import { appAtomRegistry } from "../state/atom-registry";
-import { mobileApplicationActiveWakeup } from "./app-state-wakeups";
+import { mobileApplicationActiveWakeup, onBackgroundRound } from "./app-state-wakeups";
 import * as EnvironmentOwnedDataCleanup from "./environment-owned-data-cleanup";
 import { createMobileNetworkState } from "./network-state";
 import * as ConnectionStorage from "./storage";
@@ -57,6 +57,16 @@ const layerWakeups = Wakeups.layer({
             });
           }),
           (subscription) => Effect.sync(() => subscription.remove()),
+        ).pipe(Effect.asVoid),
+      ),
+      // The app was frozen since the last round, so its sockets are as doubtful as after a long
+      // absence.
+      Stream.callback<"application-active-long">((queue) =>
+        Effect.acquireRelease(
+          Effect.sync(() =>
+            onBackgroundRound(() => Queue.offerUnsafe(queue, "application-active-long")),
+          ),
+          (unsubscribe) => Effect.sync(unsubscribe),
         ).pipe(Effect.asVoid),
       ),
       managedRelayAccountChanges(appAtomRegistry).pipe(

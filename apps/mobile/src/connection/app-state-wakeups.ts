@@ -17,3 +17,17 @@ export function mobileApplicationActiveWakeup(
     ? "application-active-long"
     : "application-active-probe";
 }
+
+const backgroundRoundListeners = new Set<() => void>();
+
+/** Calls `listener` as each background round starts. Returns the unsubscribe. */
+export function onBackgroundRound(listener: () => void): () => void {
+  backgroundRoundListeners.add(listener);
+  return () => {
+    backgroundRoundListeners.delete(listener);
+  };
+}
+
+export function announceBackgroundRound(): void {
+  for (const listener of backgroundRoundListeners) listener();
+}

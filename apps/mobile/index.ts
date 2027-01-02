@@ -11,7 +11,7 @@ import "./src/features/observability/observe";
 import { waitForEarlyStartup } from "./src/startup";
 import { registerRootComponent } from "expo";
 import { createElement, useEffect, useState, type ComponentType } from "react";
-import { LogBox } from "react-native";
+import { AppRegistry, LogBox } from "react-native";
 
 if (process.env.EXPO_PUBLIC_SHOWCASE === "1") {
   LogBox.ignoreAllLogs();
@@ -51,5 +51,13 @@ function LaunchRoot() {
   }, [App]);
   return App === null ? null : createElement(App);
 }
+
+// Started by modules/t3-background-sync, also in a process that has no screen.
+AppRegistry.registerHeadlessTask("T3BackgroundSync", () => async () => {
+  await startAppLoad();
+  const { runBackgroundSync } =
+    require("./src/state/background-sync") as typeof import("./src/state/background-sync");
+  await runBackgroundSync();
+});
 
 registerRootComponent(LaunchRoot);

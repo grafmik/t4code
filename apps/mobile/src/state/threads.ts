@@ -53,7 +53,10 @@ export const environmentThreadShells = createEnvironmentThreadShellAtoms({
   hiddenThreadTagsAtom: serverEnvironment.hiddenThreadTagsAtom,
   threadGroupsEnabledAtom: serverEnvironment.threadGroupsEnabledAtom,
 });
-/** Counts the app's returns from the background; `App.tsx` adds them. */
+/**
+ * Counts the times the sockets may have died unnoticed: returns from the background, which
+ * `App.tsx` adds, and background rounds.
+ */
 export const foregroundReturnsAtom = Atom.make(0).pipe(
   Atom.keepAlive,
   Atom.withLabel("mobile-foreground-returns"),
@@ -96,6 +99,8 @@ export const steadyShellsHoldingAtom = steadyShells.holdingAtom;
 export const staleThreadRowEnvironmentIdsAtom = steadyShells.staleRowEnvironmentIdsAtom;
 /** The same, for hosts checking in rather than retrying: the header's syncing status. */
 export const syncingThreadsEnvironmentIdsAtom = steadyShells.syncingEnvironmentIdsAtom;
+/** A host that should answer still owes its rows. */
+export const threadRowsCatchingUpAtom = steadyShells.catchingUpAtom;
 /** The environment's socket has not answered since the app came back. */
 export const unconfirmedEnvironmentAtom = steadyShells.unconfirmedAtom;
 
@@ -159,16 +164,24 @@ export function startOpeningEnvironmentThread(environmentId: EnvironmentId, thre
   setTimeout(release, OPENING_THREAD_HOLD_MS);
 }
 
+const idlePageSaves = new Set<Promise<unknown>>();
+
+/** Resolves once the page saves under way have ended. */
+export const idleThreadPagesSaved = () => Promise.all(idlePageSaves);
+
 /** Saves each listed thread's latest page as it stops working, whatever screen shows. */
 export const installIdleThreadPages = () =>
   startIdleThreadPageSaver({
     registry: appAtomRegistry,
     threadsAtom: environmentThreadShells.liveNavigationThreadShellsAtom,
-    save: ({ environmentId, threadId }) =>
-      void runAtomCommand(
+    save: ({ environmentId, threadId }) => {
+      const save = runAtomCommand(
         appAtomRegistry,
         threadEnvironment.saveLatestPage,
         { environmentId, input: { threadId } },
         { reportFailure: false },
-      ),
+      );
+      idlePageSaves.add(save);
+      void save.finally(() => idlePageSaves.delete(save));
+    },
   });

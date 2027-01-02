@@ -24,6 +24,10 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Android stops JS timers while the app is in the background (iOS runs them only during its short
   background grace). Pings, debounces, and periodic checks go quiet there, so anything that must
   reach a host as the app backgrounds is sent from the AppState event, not behind a timer.
+  The exception is a [background round](../../apps/mobile/src/state/background-sync.ts), which
+  WorkManager starts as a headless task: timers run again until it ends. Android closes the
+  sockets of a frozen app without telling JS, so a round treats every live socket as doubtful, as
+  a long resume does.
 - The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes connections by
   environment. An involuntary disconnect keeps the registration and cached projections; explicit
   removal closes the scope and clears credentials, caches, and drafts. Cloud-account changes apply

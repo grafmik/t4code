@@ -677,6 +677,19 @@ export function createSteadyShellAtoms<E>(input: {
     },
   );
 
+  const catchingUpAtom = Atom.make((get) => {
+    const catalog = get(input.catalogValueAtom);
+    if (!catalog.isReady) return true;
+    return enabledEnvironmentIds(catalog).some((environmentId) => {
+      const connection = get(connectionAtom(environmentId));
+      const alwaysOn = get(alwaysOnAtom(environmentId)) !== false;
+      return (
+        staleRows(get, environmentId) &&
+        (activeConnection(connection, alwaysOn) || (alwaysOn && retryingAt(connection) !== null))
+      );
+    });
+  }).pipe(Atom.withLabel("steady-shells-catching-up"));
+
   const unconfirmedAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make(
       (get) =>
@@ -705,6 +718,11 @@ export function createSteadyShellAtoms<E>(input: {
      * down falls back to the reconnect statuses. The header reads this.
      */
     syncingEnvironmentIdsAtom,
+    /**
+     * True at once, without the delay above, while a host that should answer still owes its
+     * rows. Work that ends when the rows are current, such as a background round, reads this.
+     */
+    catchingUpAtom,
     /**
      * The environment's socket read live when the app came back and has not answered since, so
      * a thread it shows can be out of date even though its state reads live.

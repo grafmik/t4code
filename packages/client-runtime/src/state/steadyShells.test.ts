@@ -654,8 +654,11 @@ describe("createSteadyShellAtoms", () => {
       registry.set(shellStates(A), { ...EMPTY_SHELL_STATE, status });
     };
 
+    const catchingUp = () => registry.get(steady.catchingUpAtom);
+
     // A cold start shows the device cache while the first connection checks in.
     expect(shown()).toEqual([[], []]);
+    expect(catchingUp()).toBe(true);
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([
       [A, B],
@@ -671,6 +674,7 @@ describe("createSteadyShellAtoms", () => {
     registry.set(shellStates(A), { ...EMPTY_SHELL_STATE, status: "live" });
     registry.set(shellStates(B), { ...EMPTY_SHELL_STATE, status: "live" });
     expect(shown()).toEqual([[], []]);
+    expect(catchingUp()).toBe(false);
 
     // The app returns. B's socket answers at once; A's does not.
     registry.set(foreground, 1);
@@ -686,6 +690,7 @@ describe("createSteadyShellAtoms", () => {
     expect(registry.get(steady.unconfirmedAtom(A))).toBe(true);
     expect(registry.get(steady.unconfirmedAtom(B))).toBe(false);
     expect(shown()).toEqual([[], []]);
+    expect(catchingUp()).toBe(true);
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], [A]]);
 
@@ -696,6 +701,7 @@ describe("createSteadyShellAtoms", () => {
     expect(shown()).toEqual([[A], [A]]);
     setA({ phase: "backoff", attempt: 1, lastFailure, retryAt: 60_000 });
     expect(shown()).toEqual([[A], []]);
+    expect(catchingUp()).toBe(true);
     setA({ phase: "connecting", stage: "preparing", attempt: 2, lastFailure }, "synchronizing");
     expect(shown()).toEqual([[A], []]);
 
@@ -717,12 +723,14 @@ describe("createSteadyShellAtoms", () => {
     // Fresh rows from the new socket end the doubt.
     setA({ phase: "connected" }, "live");
     expect(shown()).toEqual([[], []]);
+    expect(catchingUp()).toBe(false);
 
     // A sleeping laptop keeps its stale row, but B has caught up.
     registry.set(configs(A), { environment: { alwaysOn: false } } as ServerConfig);
     setA({ phase: "connecting", stage: "preparing", attempt: 1 });
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], []]);
+    expect(catchingUp()).toBe(false);
     setA({ phase: "connected" }, "synchronizing");
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], [A]]);
