@@ -7,8 +7,8 @@ import { foregroundReturnsAtom, idleThreadPagesSaved, threadRowsCatchingUpAtom }
 
 // A host that stays down must not keep the device awake. The native worker stops at 60 seconds.
 const CATCH_UP_LIMIT_MS = 30_000;
-// The row cache is written 500 ms after the rows arrive, and finished threads start their page
-// saves in the same update.
+// The shells save their rows as they catch up, and finished threads start their page saves in the
+// same update.
 const CACHE_WRITE_MS = 2_000;
 const PAGE_SAVES_LIMIT_MS = 15_000;
 

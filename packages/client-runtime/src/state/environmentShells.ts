@@ -745,6 +745,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
     if (next.snapshot !== initial.snapshot && Option.isSome(next.snapshot)) {
       yield* Queue.offer(persistence, next.snapshot.value);
     }
+    // Android can freeze the app before the throttled save, so caught-up rows save at once.
+    if (next.status === "live" && initial.status !== "live") {
+      yield* flushLiveShellSnapshot.pipe(Effect.forkIn(stateScope));
+    }
     return receivedAuthoritativeSnapshot;
   });
 
@@ -868,6 +872,10 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
       const latest = Option.isSome(filled) ? filled.value : live.value.snapshot;
       yield* Ref.set(latestLive, Option.some({ snapshot: latest, origin: live.value.origin }));
       yield* Queue.offer(persistence, latest);
+      // The save at the end of the catch-up skipped these rows while their links were missing.
+      if ((yield* SubscriptionRef.get(state)).status === "live") {
+        yield* flushLiveShellSnapshot.pipe(Effect.forkIn(stateScope));
+      }
     },
     (effect) => snapshotWriteLock.withPermit(effect),
   );

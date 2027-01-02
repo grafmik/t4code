@@ -730,7 +730,12 @@ describe("createSteadyShellAtoms", () => {
     setA({ phase: "connecting", stage: "preparing", attempt: 1 });
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], []]);
+    expect(catchingUp()).toBe(true);
+    setA({ phase: "backoff", attempt: 1, lastFailure, retryAt: 60_000 });
     expect(catchingUp()).toBe(false);
+    // Android still blocks the network as a background round starts.
+    setA({ phase: "offline", network: "offline", attempt: 1 });
+    expect(catchingUp()).toBe(true);
     setA({ phase: "connected" }, "synchronizing");
     vi.advanceTimersByTime(SYNCING_SHOW_DELAY_MS);
     expect(shown()).toEqual([[A], [A]]);

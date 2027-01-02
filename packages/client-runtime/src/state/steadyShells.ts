@@ -495,6 +495,21 @@ function retryingAt(connection: SupervisorConnectionState): number | null {
 }
 
 /**
+ * The host can still answer this round. A device without network says nothing about the host:
+ * Android lifts its network block a second or two after it wakes the app. `alwaysOn` false: a
+ * sleeping laptop gets one attempt, not its retries.
+ */
+function canCatchUp(connection: SupervisorConnectionState, alwaysOn: boolean): boolean {
+  if (connection === AVAILABLE_CONNECTION_STATE) return true;
+  if (connection.lastFailure?.reason === "approval-pending") return false;
+  return (
+    connection.phase === "offline" ||
+    checkingIn(connection) ||
+    (alwaysOn && (connection.phase === "connecting" || connection.phase === "backoff"))
+  );
+}
+
+/**
  * Snapshots for lists that arrange threads across environments; see `stepSteadyShells`.
  * Point reads (a thread's own shell, route checks) keep the live snapshot, where a row
  * that the server just sent must not look missing.
@@ -681,11 +696,13 @@ export function createSteadyShellAtoms<E>(input: {
     const catalog = get(input.catalogValueAtom);
     if (!catalog.isReady) return true;
     return enabledEnvironmentIds(catalog).some((environmentId) => {
-      const connection = get(connectionAtom(environmentId));
-      const alwaysOn = get(alwaysOnAtom(environmentId)) !== false;
+      const { status, error } = get(input.shellStateAtom(environmentId));
+      const owed =
+        (status !== "live" && Option.isNone(error)) ||
+        get(stateAtom).shells.get(environmentId)?.unconfirmed === true;
       return (
-        staleRows(get, environmentId) &&
-        (activeConnection(connection, alwaysOn) || (alwaysOn && retryingAt(connection) !== null))
+        owed &&
+        canCatchUp(get(connectionAtom(environmentId)), get(alwaysOnAtom(environmentId)) !== false)
       );
     });
   }).pipe(Atom.withLabel("steady-shells-catching-up"));
@@ -719,8 +736,9 @@ export function createSteadyShellAtoms<E>(input: {
      */
     syncingEnvironmentIdsAtom,
     /**
-     * True at once, without the delay above, while a host that should answer still owes its
-     * rows. Work that ends when the rows are current, such as a background round, reads this.
+     * True at once, without the delay above, while a host that can answer still owes its rows,
+     * shown or not. Work that ends when the rows are current, such as a background round, reads
+     * this.
      */
     catchingUpAtom,
     /**
